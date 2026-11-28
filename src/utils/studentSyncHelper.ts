@@ -19,6 +19,7 @@ import {
   getPredikatFromScore,
   getCapaianFromScore,
   formatStudentCallName,
+  resolveLingkupMateriTitles,
   SCORE_INPUT_FIELDS
 } from './tpDescriptionHelper';
 
@@ -392,7 +393,12 @@ export function syncStudentRelations(
             prevDb.tujuanPembelajaran,
             student.agama
           );
-          const lmTitles = prevDb.lingkupMateriTitles?.[`${student.kelas}::${m.mataPelajaran}`];
+          const lmTitles = resolveLingkupMateriTitles(
+            prevDb.lingkupMateriTitles,
+            student.kelas,
+            m.mataPelajaran,
+            student.agama
+          );
           const km = calculateKurikulumMerdekaScores(
             existing,
             matchedTps,

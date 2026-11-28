@@ -8,7 +8,12 @@ import {
   Upload,
   X
 } from 'lucide-react';
-import * as XLSX from 'xlsx';
+import {
+  buildStyledExcelSheet,
+  createStyledWorkbook,
+  appendStyledSheet,
+  saveStyledWorkbook
+} from '../../utils/excelTableHelper';
 import { useApp } from '../../context/AppContext';
 import { Attendance, Student } from '../../types';
 import { StudentFilterSelect } from '../common/StudentFilterSelect';
@@ -192,16 +197,12 @@ export const AttendanceSection: React.FC = () => {
   };
 
   const handleExportExcel = () => {
-    const wb = XLSX.utils.book_new();
-    const data: (string | number)[][] = [
-      [db.sekolah.namaPemerintah || 'PEMERINTAH KABUPATEN PEGUNUNGAN BINTANG'],
-      [db.sekolah.namaInstansi || 'DINAS PENDIDIKAN DAN PENGAJARAN'],
-      [db.sekolah.namaSekolah || 'SD NEGERI BALIL'],
-      ['ABSENSI SISWA (KETIDAKHADIRAN)'],
-      [`Kelas: ${selectedKelas} • Semester: ${selectedSemester} • Tahun Ajaran: ${db.sekolah.tahunPelajaran}`],
-      [],
-      ['NO', 'NISN', 'NAMA SISWA', 'SAKIT', 'IZIN', 'TANPA KETERANGAN', 'TOTAL ABSEN'],
-      ...siswaKelas.map((s, idx) => {
+    const wb = createStyledWorkbook();
+    const ws = buildStyledExcelSheet({
+      title: 'ABSENSI SISWA (KETIDAKHADIRAN)',
+      subtitle: `${db.sekolah.namaSekolah || 'SD NEGERI BALIL'} • Kelas: ${selectedKelas} • Semester: ${selectedSemester} • Tahun Pelajaran: ${db.sekolah.tahunPelajaran}`,
+      headers: ['NO', 'NISN', 'NAMA SISWA', 'SAKIT', 'IZIN', 'TANPA KETERANGAN', 'TOTAL ABSEN'],
+      rows: siswaKelas.map((s, idx) => {
         const item = attendances[s.idSiswa] || { sakit: 0, izin: 0, alpa: 0, totalHari: 0 };
         return [
           idx + 1,
@@ -213,19 +214,9 @@ export const AttendanceSection: React.FC = () => {
           item.totalHari
         ];
       })
-    ];
-    const ws = XLSX.utils.aoa_to_sheet(data);
-    ws['!cols'] = [
-      { wch: 6 },
-      { wch: 18 },
-      { wch: 30 },
-      { wch: 12 },
-      { wch: 12 },
-      { wch: 18 },
-      { wch: 14 }
-    ];
-    XLSX.utils.book_append_sheet(wb, ws, 'Absensi Siswa');
-    XLSX.writeFile(wb, `absensi-siswa-kelas-${selectedKelas}-${selectedSemester}.xlsx`);
+    });
+    appendStyledSheet(wb, ws, 'Absensi Siswa');
+    saveStyledWorkbook(wb, `absensi-siswa-kelas-${selectedKelas}-${selectedSemester}.xlsx`);
     showSaveNotification('Data Absensi Siswa berhasil diekspor ke Excel (.xlsx)!');
   };
 

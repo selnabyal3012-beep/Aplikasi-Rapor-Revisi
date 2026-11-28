@@ -4,7 +4,12 @@ import { useApp } from '../../context/AppContext';
 import { P5Stage } from '../../types';
 import { StandardActionToolbar } from '../common/StandardActionToolbar';
 import { StudentFilterSelect } from '../common/StudentFilterSelect';
-import * as XLSX from 'xlsx';
+import {
+  buildStyledExcelSheet,
+  createStyledWorkbook,
+  appendStyledSheet,
+  saveStyledWorkbook
+} from '../../utils/excelTableHelper';
 import { parseAndImportTemplate } from '../../utils/templateImporter';
 
 export const P5StagesSection: React.FC = () => {
@@ -55,17 +60,12 @@ export const P5StagesSection: React.FC = () => {
   };
 
   const handleExportExcel = () => {
-    const wb = XLSX.utils.book_new();
-    const data: (string | number)[][] = [
-      [db.sekolah.namaPemerintah || 'PEMERINTAH KABUPATEN PEGUNUNGAN BINTANG'],
-      [db.sekolah.namaInstansi || 'DINAS PENDIDIKAN DAN PENGAJARAN'],
-      [db.sekolah.namaSekolah || 'SD NEGERI BALIL'],
-      ['DATA ALUR TAHAPAN PROJEK P5'],
-      [`Tahun Ajaran: ${db.sekolah.tahunPelajaran}`],
-      [],
-      ['NO', 'JUDUL PROJEK', 'TAHAPAN', 'URAIAN KEGIATAN', 'TANGGAL'],
-      ['(1)', '(2)', '(3)', '(4)', '(5)'],
-      ...db.p5Tahapan.map((t, idx) => {
+    const wb = createStyledWorkbook();
+    const ws = buildStyledExcelSheet({
+      title: 'DATA ALUR TAHAPAN PROJEK P5',
+      subtitle: `${db.sekolah.namaSekolah || 'SD NEGERI BALIL'} • Tahun Pelajaran: ${db.sekolah.tahunPelajaran}`,
+      headers: ['NO', 'JUDUL PROJEK', 'TAHAPAN', 'URAIAN KEGIATAN', 'TANGGAL'],
+      rows: db.p5Tahapan.map((t, idx) => {
         const pr = db.p5Projek.find((p) => p.idProjek === t.idProjek);
         return [
           idx + 1,
@@ -75,11 +75,9 @@ export const P5StagesSection: React.FC = () => {
           t.tanggal
         ];
       })
-    ];
-    const ws = XLSX.utils.aoa_to_sheet(data);
-    ws['!cols'] = [{ wch: 6 }, { wch: 28 }, { wch: 18 }, { wch: 45 }, { wch: 14 }];
-    XLSX.utils.book_append_sheet(wb, ws, 'Tahapan P5');
-    XLSX.writeFile(wb, `tahapan-projek-p5-sdn-balil.xlsx`);
+    });
+    appendStyledSheet(wb, ws, 'Tahapan P5');
+    saveStyledWorkbook(wb, `tahapan-projek-p5-sdn-balil.xlsx`);
   };
 
   const handleImportFile = async (file: File) => {

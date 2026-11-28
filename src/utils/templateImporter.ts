@@ -32,7 +32,8 @@ import {
   LM_COLUMN_KEYS,
   getMatchedTpsForSubjectAndStudent,
   calculateKurikulumMerdekaScores,
-  hasKurikulumMerdekaInputs
+  hasKurikulumMerdekaInputs,
+  resolveLingkupMateriTitles
 } from './tpDescriptionHelper';
 import { buildUniqueP5ScoreId, isPlaceholderNisn } from './studentSyncHelper';
 
@@ -1329,7 +1330,12 @@ export async function parseAndImportTemplate(
               appContext.db?.tujuanPembelajaran || [],
               matchedStudent?.agama
             );
-            const lmTitles = appContext.db?.lingkupMateriTitles?.[`${kelas}::${mapel}`];
+            const lmTitles = resolveLingkupMateriTitles(
+              appContext.db?.lingkupMateriTitles,
+              kelas,
+              mapel,
+              matchedStudent?.agama
+            );
             const callName = matchedStudent?.bukuInduk?.namaPanggilan
               ? matchedStudent.bukuInduk.namaPanggilan
               : effectiveNama;

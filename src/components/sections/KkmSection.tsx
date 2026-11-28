@@ -20,7 +20,12 @@ import { DEFAULT_KKM_SETTINGS } from '../../data/defaultData';
 import { SaveStatusIndicator } from '../common/SaveStatusIndicator';
 import { StudentFilterSelect } from '../common/StudentFilterSelect';
 import { useSaveFeedback } from '../../hooks/useSaveFeedback';
-import * as XLSX from 'xlsx';
+import {
+  buildStyledExcelSheet,
+  createStyledWorkbook,
+  appendStyledSheet,
+  saveStyledWorkbook
+} from '../../utils/excelTableHelper';
 import { parseAndImportTemplate } from '../../utils/templateImporter';
 import {
   buildKktpDescriptionSentence,
@@ -466,38 +471,49 @@ export const KkmSection: React.FC = () => {
 
   // Excel Export & Import
   const handleExportExcel = () => {
-    const wb = XLSX.utils.book_new();
-    const rowsData: (string | number)[][] = [
-      [db.sekolah.namaPemerintah || 'PEMERINTAH KABUPATEN PEGUNUNGAN BINTANG'],
-      [db.sekolah.namaInstansi || 'DINAS PENDIDIKAN DAN PENGAJARAN'],
-      [db.sekolah.namaSekolah || 'SD NEGERI BALIL'],
-      ['MATA PELAJARAN, NILAI KKM, BOBOT NILAI RAPOR & KKTP'],
-      [`Tahun Ajaran: ${db.sekolah.tahunPelajaran} • Rumus: ${liveFormulaText}`],
-      [],
-      ['NO', 'KODE', 'MATA PELAJARAN', 'KELOMPOK', 'NILAI KKM'],
-      ...previewMapels.map((m, idx) => [
+    const wb = createStyledWorkbook();
+
+    const wsKkm = buildStyledExcelSheet({
+      title: 'MATA PELAJARAN & NILAI KKM KURIKULUM MERDEKA',
+      subtitle: `${db.sekolah.namaSekolah || 'SD NEGERI BALIL'} • Tahun Pelajaran: ${db.sekolah.tahunPelajaran} • Rumus: ${liveFormulaText}`,
+      headers: ['NO', 'KODE', 'MATA PELAJARAN', 'KELOMPOK', 'NILAI KKM'],
+      rows: previewMapels.map((m, idx) => [
         idx + 1,
         m.kode || `M0${idx + 1}`,
         m.mataPelajaran,
         m.kelompok,
         m.kkm ?? 75
-      ]),
-      [],
-      ['BOBOT NILAI RAPOR'],
-      ['Komponen', 'Singkatan', 'Bobot'],
-      [settings.bobot.namaPenilaianTp, settings.bobot.namaPenilaianTp === 'FORMATIF' ? 'FORMATIF' : 'S. TP', activeBobotTp],
-      ['SUMATIF LINGKUP MATERI', 'S. LM', activeBobotLm],
-      ['SUMATIF AKHIR SEMESTER', 'S. AS', activeBobotSas],
-      [],
-      ['KRITERIA KETERCAPAIAN TUJUAN PEMBELAJARAN (KKTP)'],
-      ['Rentang Min', 'Rentang Max', 'Predikat', 'Kalimat Awal Deskripsi Rapor'],
-      ...settings.kktpRanges.map((r) => [r.min, r.max, r.labelPredikat, r.kalimatAwal])
-    ];
+      ])
+    });
+    appendStyledSheet(wb, wsKkm, 'KKM & KKTP');
 
-    const ws = XLSX.utils.aoa_to_sheet(rowsData);
-    ws['!cols'] = [{ wch: 8 }, { wch: 14 }, { wch: 42 }, { wch: 18 }, { wch: 48 }];
-    XLSX.utils.book_append_sheet(wb, ws, 'KKM & KKTP');
-    XLSX.writeFile(
+    const wsBobot = buildStyledExcelSheet({
+      title: 'BOBOT NILAI RAPOR KURIKULUM MERDEKA',
+      subtitle: `${db.sekolah.namaSekolah || 'SD NEGERI BALIL'} • Rumus: ${liveFormulaText}`,
+      headers: ['NO', 'KOMPONEN PENILAIAN', 'SINGKATAN', 'BOBOT'],
+      rows: [
+        [1, settings.bobot.namaPenilaianTp, settings.bobot.namaPenilaianTp === 'FORMATIF' ? 'FORMATIF' : 'S. TP', activeBobotTp],
+        [2, 'SUMATIF LINGKUP MATERI', 'S. LM', activeBobotLm],
+        [3, 'SUMATIF AKHIR SEMESTER', 'S. AS', activeBobotSas]
+      ]
+    });
+    appendStyledSheet(wb, wsBobot, 'Bobot Nilai Rapor');
+
+    const wsKktp = buildStyledExcelSheet({
+      title: 'KRITERIA KETERCAPAIAN TUJUAN PEMBELAJARAN (KKTP)',
+      subtitle: `${db.sekolah.namaSekolah || 'SD NEGERI BALIL'} • Tahun Pelajaran: ${db.sekolah.tahunPelajaran}`,
+      headers: ['NO', 'RENTANG MIN', 'RENTANG MAX', 'PREDIKAT', 'KALIMAT AWAL DESKRIPSI RAPOR'],
+      rows: settings.kktpRanges.map((r, idx) => [
+        idx + 1,
+        r.min,
+        r.max,
+        r.labelPredikat,
+        r.kalimatAwal
+      ])
+    });
+    appendStyledSheet(wb, wsKktp, 'Rentang KKTP');
+
+    saveStyledWorkbook(
       wb,
       `kkm-bobot-kktp-${db.sekolah.namaSekolah?.toLowerCase().replace(/\s+/g, '-') || 'sdn-balil'}.xlsx`
     );

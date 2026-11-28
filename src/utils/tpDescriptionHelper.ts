@@ -142,51 +142,140 @@ export interface TpDescriptionResult {
   matchedTps: LearningObjective[];
 }
 
+export function isAgamaSubjectName(mapelName: string): boolean {
+  return (mapelName || '').toLowerCase().includes('agama');
+}
+
+export function normalizeAgamaKey(agama?: string): string {
+  const raw = (agama || '').trim();
+  if (!raw) return 'Semua';
+  const lower = raw.toLowerCase();
+  if (lower === 'semua' || lower === 'semua agama' || lower === 'umum') return 'Semua';
+  if (lower.includes('islam')) return 'Islam';
+  if (lower.includes('katolik')) return 'Katolik';
+  if (lower.includes('kristen') || lower.includes('protestan')) return 'Kristen';
+  if (lower.includes('hindu') || lower.includes('indhu')) return 'Hindu';
+  if (lower.includes('buddha') || lower.includes('budha')) return 'Buddha';
+  if (lower.includes('khonghucu') || lower.includes('konghucu')) return 'Khonghucu';
+  return raw;
+}
+
+export function getLingkupMateriScopeKey(
+  kelas: ClassLevel | string,
+  mapelName: string,
+  agama?: string
+): string {
+  if (isAgamaSubjectName(mapelName)) {
+    return `${kelas}::${mapelName}::${normalizeAgamaKey(agama)}`;
+  }
+  return `${kelas}::${mapelName}`;
+}
+
+export function resolveLingkupMateriTitles(
+  allTitles: Record<string, Record<string, string>> | undefined,
+  kelas: ClassLevel | string,
+  mapelName: string,
+  agama?: string
+): Record<string, string> {
+  if (!allTitles) return {};
+  if (isAgamaSubjectName(mapelName)) {
+    const agamaKey = normalizeAgamaKey(agama);
+    const agamaScoped = allTitles[`${kelas}::${mapelName}::${agamaKey}`];
+    if (agamaScoped) return agamaScoped;
+    if (agamaKey === 'Semua') {
+      return allTitles[`${kelas}::${mapelName}`] || {};
+    }
+    return {};
+  }
+  return allTitles[`${kelas}::${mapelName}`] || {};
+}
+
+function matchesSpecificReligionTp(tp: LearningObjective, targetAgamaNorm: string): boolean {
+  const tpAgamaNorm = normalizeAgamaKey(tp.agama).toLowerCase();
+  const tpMapel = (tp.mataPelajaran || '').toLowerCase();
+
+  if (tpAgamaNorm === targetAgamaNorm) return true;
+  if (targetAgamaNorm === 'kristen') {
+    return tpMapel.includes('kristen') || tpMapel.includes('protestan');
+  }
+  if (targetAgamaNorm === 'katolik') {
+    return tpMapel.includes('katolik');
+  }
+  if (targetAgamaNorm === 'islam') {
+    return tpMapel.includes('islam');
+  }
+  if (targetAgamaNorm === 'hindu') {
+    return tpMapel.includes('hindu') || tpMapel.includes('indhu');
+  }
+  if (targetAgamaNorm === 'buddha') {
+    return tpMapel.includes('buddha') || tpMapel.includes('budha');
+  }
+  if (targetAgamaNorm === 'khonghucu') {
+    return tpMapel.includes('khonghucu') || tpMapel.includes('konghucu');
+  }
+  return tpMapel.includes(targetAgamaNorm);
+}
+
 export function getMatchedTpsForSubjectAndStudent(
   mapelName: string,
   kelas: ClassLevel | string,
   allTPs: LearningObjective[],
-  agamaSiswa?: string
+  agamaSiswa?: string,
+  strictAgamaIsolation = false
 ): LearningObjective[] {
-  const normAgama = agamaSiswa ? agamaSiswa.trim().toLowerCase() : '';
-  const isAgamaSubject = mapelName.toLowerCase().includes('agama');
+  const isAgamaSubject = isAgamaSubjectName(mapelName);
+  const agamaKey = normalizeAgamaKey(agamaSiswa);
+  const normAgama = agamaKey.toLowerCase();
 
-  let matchedTps: LearningObjective[] = [];
+  if (isAgamaSubject) {
+    if (normAgama !== 'semua') {
+      const specificTps = allTPs.filter((tp) => {
+        const kelasMatch = !kelas || tp.kelas === kelas;
+        if (!kelasMatch) return false;
+        return matchesSpecificReligionTp(tp, normAgama);
+      });
+      if (specificTps.length > 0 || strictAgamaIsolation) {
+        return specificTps;
+      }
+      // Fallback hanya ke TP umum ('Semua'), jangan pernah bocor ke agama lain
+      return allTPs.filter((tp) => {
+        const kelasMatch = !kelas || tp.kelas === kelas;
+        if (!kelasMatch) return false;
+        const mapelMatch = isAgamaSubjectName(tp.mataPelajaran);
+        const tpAgamaKey = normalizeAgamaKey(tp.agama);
+        return mapelMatch && tpAgamaKey === 'Semua';
+      });
+    }
 
-  if (isAgamaSubject && normAgama) {
-    matchedTps = allTPs.filter((tp) => {
-      const tpAgama = (tp.agama || '').toLowerCase();
-      const tpMapel = tp.mataPelajaran.toLowerCase();
+    // Jika filter Agama = 'Semua': pada mode strict (edit), hanya tampilkan TP bertanda 'Semua'
+    return allTPs.filter((tp) => {
       const kelasMatch = !kelas || tp.kelas === kelas;
       if (!kelasMatch) return false;
-
-      return (
-        tpAgama === normAgama ||
-        tpMapel.includes(normAgama) ||
-        (normAgama === 'kristen' && (tpMapel.includes('kristen') || tpAgama === 'kristen' || tpMapel.includes('protestan'))) ||
-        (normAgama === 'katolik' && (tpMapel.includes('katolik') || tpAgama === 'katolik')) ||
-        (normAgama === 'islam' && (tpMapel.includes('islam') || tpAgama === 'islam')) ||
-        (normAgama === 'hindu' && (tpMapel.includes('hindu') || tpAgama === 'hindu')) ||
-        (normAgama === 'buddha' && (tpMapel.includes('buddha') || tpAgama === 'buddha')) ||
-        ((normAgama === 'khonghucu' || normAgama === 'konghucu') &&
-          (tpMapel.includes('khonghucu') || tpMapel.includes('konghucu') || tpAgama === 'khonghucu' || tpAgama === 'konghucu'))
-      );
+      const mapelMatch = isAgamaSubjectName(tp.mataPelajaran);
+      if (!mapelMatch) return false;
+      if (strictAgamaIsolation) {
+        return normalizeAgamaKey(tp.agama) === 'Semua';
+      }
+      return true;
     });
   }
 
-  if (matchedTps.length === 0) {
-    matchedTps = allTPs.filter((tp) => {
-      const mapelMatch =
-        tp.mataPelajaran.trim().toLowerCase() === mapelName.trim().toLowerCase() ||
-        tp.mataPelajaran.toLowerCase().includes(mapelName.toLowerCase()) ||
-        mapelName.toLowerCase().includes(tp.mataPelajaran.toLowerCase());
+  const exactMatches = allTPs.filter((tp) => {
+    const kelasMatch = !kelas || tp.kelas === kelas;
+    return (
+      kelasMatch &&
+      tp.mataPelajaran.trim().toLowerCase() === mapelName.trim().toLowerCase()
+    );
+  });
+  if (exactMatches.length > 0) return exactMatches;
 
-      const kelasMatch = !kelas || tp.kelas === kelas;
-      return mapelMatch && kelasMatch;
-    });
-  }
-
-  return matchedTps;
+  return allTPs.filter((tp) => {
+    const mapelMatch =
+      tp.mataPelajaran.toLowerCase().includes(mapelName.toLowerCase()) ||
+      mapelName.toLowerCase().includes(tp.mataPelajaran.toLowerCase());
+    const kelasMatch = !kelas || tp.kelas === kelas;
+    return mapelMatch && kelasMatch;
+  });
 }
 
 /**
@@ -503,11 +592,7 @@ export function calculateKurikulumMerdekaScores(
       if (tpObj?.tujuanPembelajaran) {
         return cleanTpPhrase(tpObj.tujuanPembelajaran);
       }
-      const fallbackLm = lingkupMateriTitles?.[`lm${entry.idx + 1}`];
-      if (fallbackLm && fallbackLm.trim()) {
-        return `materi ${fallbackLm.trim()} pada ${mapelName}`;
-      }
-      return `menguasai materi tujuan pembelajaran ${entry.idx + 1} pada ${mapelName}`;
+      return `menguasai tujuan pembelajaran ${entry.idx + 1} pada ${mapelName}`;
     };
 
     const highestPhrase = resolveTpPhrase(highest);
@@ -551,11 +636,7 @@ export function calculateKurikulumMerdekaScores(
     const resolveLmPhrase = (entry: { key: string; idx: number }) => {
       const lmName = lingkupMateriTitles?.[entry.key];
       if (lmName && lmName.trim()) {
-        return `memahami materi ${lmName.trim()}`;
-      }
-      const tpObj = tpSlots[entry.idx] || matchedTps[entry.idx];
-      if (tpObj?.tujuanPembelajaran) {
-        return cleanTpPhrase(tpObj.tujuanPembelajaran);
+        return `memahami lingkup materi ${lmName.trim()}`;
       }
       return `menguasai lingkup materi ${entry.idx + 1} pada ${mapelName}`;
     };

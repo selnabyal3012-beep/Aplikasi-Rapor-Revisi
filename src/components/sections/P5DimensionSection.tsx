@@ -4,7 +4,12 @@ import { useApp } from '../../context/AppContext';
 import { P5DimensionItem } from '../../types';
 import { StandardActionToolbar } from '../common/StandardActionToolbar';
 import { StudentFilterSelect } from '../common/StudentFilterSelect';
-import * as XLSX from 'xlsx';
+import {
+  buildStyledExcelSheet,
+  createStyledWorkbook,
+  appendStyledSheet,
+  saveStyledWorkbook
+} from '../../utils/excelTableHelper';
 import { parseAndImportTemplate } from '../../utils/templateImporter';
 import { matchesStudentRecord } from '../../utils/studentSyncHelper';
 
@@ -60,27 +65,20 @@ export const P5DimensionSection: React.FC = () => {
   ];
 
   const handleExportExcel = () => {
-    const wb = XLSX.utils.book_new();
-    const data: (string | number)[][] = [
-      [db.sekolah.namaPemerintah || 'PEMERINTAH KABUPATEN PEGUNUNGAN BINTANG'],
-      [db.sekolah.namaInstansi || 'DINAS PENDIDIKAN DAN PENGAJARAN'],
-      [db.sekolah.namaSekolah || 'SD NEGERI BALIL'],
-      ['DATA DIMENSI, ELEMEN, DAN SUB-ELEMEN P5'],
-      [`Tahun Ajaran: ${db.sekolah.tahunPelajaran}`],
-      [],
-      ['NO', 'DIMENSI P5', 'ELEMEN', 'SUB-ELEMEN / CAPAIAN'],
-      ['(1)', '(2)', '(3)', '(4)'],
-      ...db.p5Dimensi.map((d, idx) => [
+    const wb = createStyledWorkbook();
+    const ws = buildStyledExcelSheet({
+      title: 'DATA DIMENSI, ELEMEN, DAN SUB-ELEMEN P5',
+      subtitle: `${db.sekolah.namaSekolah || 'SD NEGERI BALIL'} • Tahun Pelajaran: ${db.sekolah.tahunPelajaran}`,
+      headers: ['NO', 'DIMENSI P5', 'ELEMEN', 'SUB-ELEMEN / CAPAIAN'],
+      rows: db.p5Dimensi.map((d, idx) => [
         idx + 1,
         d.dimensi,
         d.elemen,
         d.subElemen
       ])
-    ];
-    const ws = XLSX.utils.aoa_to_sheet(data);
-    ws['!cols'] = [{ wch: 6 }, { wch: 28 }, { wch: 22 }, { wch: 45 }];
-    XLSX.utils.book_append_sheet(wb, ws, 'Dimensi P5');
-    XLSX.writeFile(wb, `dimensi-p5-sdn-balil.xlsx`);
+    });
+    appendStyledSheet(wb, ws, 'Dimensi P5');
+    saveStyledWorkbook(wb, `dimensi-p5-sdn-balil.xlsx`);
   };
 
   const handleImportFile = async (file: File) => {

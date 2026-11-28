@@ -1,4 +1,9 @@
-import * as XLSX from 'xlsx';
+import {
+  buildStyledExcelSheet,
+  createStyledWorkbook,
+  appendStyledSheet,
+  saveStyledWorkbook
+} from './excelTableHelper';
 import { Student, AcademicScore, SchoolIdentity, ClassLevel, SemesterType, Subject } from '../types';
 import { matchesStudentScore } from './studentSyncHelper';
 
@@ -27,17 +32,13 @@ export function exportStudentsToExcel(
   school: SchoolIdentity,
   kelasFilter: string = 'SEMUA'
 ) {
-  const wb = XLSX.utils.book_new();
+  const wb = createStyledWorkbook();
   const titleKelas = kelasFilter === 'SEMUA' ? 'SEMUA KELAS' : `KELAS ${kelasFilter}`;
 
-  const rows: (string | number)[][] = [
-    [school.namaPemerintah || 'PEMERINTAH KABUPATEN PEGUNUNGAN BINTANG'],
-    [school.namaInstansi || 'DINAS PENDIDIKAN DAN PENGAJARAN'],
-    [school.namaSekolah || 'SD NEGERI BALIL'],
-    [`DATA POKOK PESERTA DIDIK - ${titleKelas}`],
-    [`Tahun Pelajaran: ${school.tahunPelajaran} • Kurikulum Merdeka`],
-    [],
-    [
+  const ws = buildStyledExcelSheet({
+    title: `DATA POKOK PESERTA DIDIK - ${titleKelas}`,
+    subtitle: `${school.namaSekolah || 'SD NEGERI BALIL'} • Tahun Pelajaran: ${school.tahunPelajaran} • Kurikulum Merdeka`,
+    headers: [
       'NO',
       'NISN',
       'NIS',
@@ -59,8 +60,7 @@ export function exportStudentsToExcel(
       'ALAMAT PESERTA DIDIK',
       'STATUS'
     ],
-    ['(1)', '(2)', '(3)', '(4)', '(5)', '(6)', '(7)', '(8)', '(9)', '(10)', '(11)', '(12)', '(13)', '(14)', '(15)', '(16)', '(17)', '(18)', '(19)', '(20)'],
-    ...students.map((s, idx) => [
+    rows: students.map((s, idx) => [
       idx + 1,
       s.nisn,
       s.nis || '-',
@@ -82,35 +82,11 @@ export function exportStudentsToExcel(
       s.alamat || '-',
       s.statusSiswa || 'Aktif'
     ])
-  ];
+  });
 
-  const ws = XLSX.utils.aoa_to_sheet(rows);
-  ws['!cols'] = [
-    { wch: 6 },
-    { wch: 16 },
-    { wch: 12 },
-    { wch: 32 },
-    { wch: 8 },
-    { wch: 16 },
-    { wch: 14 },
-    { wch: 12 },
-    { wch: 8 },
-    { wch: 8 },
-    { wch: 10 },
-    { wch: 22 },
-    { wch: 22 },
-    { wch: 20 },
-    { wch: 20 },
-    { wch: 22 },
-    { wch: 20 },
-    { wch: 28 },
-    { wch: 35 },
-    { wch: 12 }
-  ];
-
-  XLSX.utils.book_append_sheet(wb, ws, 'Data Siswa');
+  appendStyledSheet(wb, ws, 'Data Siswa');
   const safeFilename = `Data_Siswa_${school.namaSekolah.replace(/\s+/g, '_')}_Kelas_${kelasFilter}_TP_${school.tahunPelajaran.replace(/\//g, '-')}.xlsx`;
-  XLSX.writeFile(wb, safeFilename);
+  saveStyledWorkbook(wb, safeFilename);
 }
 
 /**
@@ -121,7 +97,7 @@ export function exportStudentTemplateToExcel(
   school: SchoolIdentity,
   kelasFilter: string = 'IV'
 ) {
-  const wb = XLSX.utils.book_new();
+  const wb = createStyledWorkbook();
   const targetKelas = kelasFilter === 'SEMUA' ? 'IV' : kelasFilter;
 
   const sampleOrActiveRows: (string | number)[][] =
@@ -153,38 +129,10 @@ export function exportStudentTemplateToExcel(
           [2, '0098765433', '26002', 'Yohana Kasipmabin', 'P', 'Katolik', 'Oksibil', '2016-08-20', '9124012008160002', targetKelas, 'B', 'Anton Kasipmabin', 'Theresia Uropmabin', 'PNS', 'Ibu Rumah Tangga', 'Petrus Kasipmabin', 'Guru', 'Oksibil', 'Jalan Poros Balil', 'Aktif']
         ];
 
-  const startEmptyNo = sampleOrActiveRows.length + 1;
-  const blankRows: (string | number)[][] = Array.from({ length: 15 }, (_, i) => [
-    startEmptyNo + i,
-    '',
-    '',
-    '',
-    'L',
-    'Kristen',
-    '',
-    '',
-    '',
-    targetKelas,
-    '',
-    '',
-    '',
-    '',
-    '',
-    '',
-    '',
-    '',
-    '',
-    'Aktif'
-  ]);
-
-  const rows: (string | number)[][] = [
-    [school.namaPemerintah || 'PEMERINTAH KABUPATEN PEGUNUNGAN BINTANG'],
-    [school.namaInstansi || 'DINAS PENDIDIKAN DAN PENGAJARAN'],
-    [school.namaSekolah || 'SD NEGERI BALIL'],
-    ['TEMPLATE IMPOR DATA SISWA (PESERTA DIDIK) - KURIKULUM MERDEKA'],
-    [`Tahun Pelajaran: ${school.tahunPelajaran} • Isi data mulai baris tabel di bawah ini, lalu simpan (.xlsx) dan impor kembali ke aplikasi.`],
-    [],
-    [
+  const ws = buildStyledExcelSheet({
+    title: 'TEMPLATE IMPOR DATA SISWA (PESERTA DIDIK) - KURIKULUM MERDEKA',
+    subtitle: `${school.namaSekolah || 'SD NEGERI BALIL'} • Tahun Pelajaran: ${school.tahunPelajaran} • Kelas: ${targetKelas}`,
+    headers: [
       'NO',
       'NISN',
       'NIS',
@@ -206,37 +154,13 @@ export function exportStudentTemplateToExcel(
       'ALAMAT PESERTA DIDIK',
       'STATUS'
     ],
-    ['(1)', '(2)', '(3)', '(4)', '(5)', '(6)', '(7)', '(8)', '(9)', '(10)', '(11)', '(12)', '(13)', '(14)', '(15)', '(16)', '(17)', '(18)', '(19)', '(20)'],
-    ...sampleOrActiveRows,
-    ...blankRows
-  ];
+    rows: sampleOrActiveRows,
+    minTotalRows: 19,
+    extraBlankRows: students.length > 0 ? 5 : 0
+  });
 
-  const ws = XLSX.utils.aoa_to_sheet(rows);
-  ws['!cols'] = [
-    { wch: 6 },
-    { wch: 16 },
-    { wch: 12 },
-    { wch: 32 },
-    { wch: 10 },
-    { wch: 14 },
-    { wch: 16 },
-    { wch: 15 },
-    { wch: 18 },
-    { wch: 9 },
-    { wch: 8 },
-    { wch: 24 },
-    { wch: 24 },
-    { wch: 20 },
-    { wch: 20 },
-    { wch: 22 },
-    { wch: 20 },
-    { wch: 28 },
-    { wch: 36 },
-    { wch: 12 }
-  ];
-
-  XLSX.utils.book_append_sheet(wb, ws, 'Template Data Siswa');
-  XLSX.writeFile(wb, `template-data-siswa-kelas-${kelasFilter}.xlsx`);
+  appendStyledSheet(wb, ws, 'Template Data Siswa');
+  saveStyledWorkbook(wb, `template-data-siswa-kelas-${kelasFilter}.xlsx`);
 }
 
 /**
@@ -311,16 +235,12 @@ export function exportSubjectScoresToExcel(
   semester: SemesterType,
   school: SchoolIdentity
 ) {
-  const wb = XLSX.utils.book_new();
+  const wb = createStyledWorkbook();
 
-  const rows: (string | number)[][] = [
-    [school.namaPemerintah || 'PEMERINTAH KABUPATEN PEGUNUNGAN BINTANG'],
-    [school.namaInstansi || 'DINAS PENDIDIKAN DAN PENGAJARAN'],
-    [school.namaSekolah || 'SD NEGERI BALIL'],
-    [`REKAP NILAI KURIKULUM MERDEKA - MATA PELAJARAN: ${mapel.toUpperCase()}`],
-    [`Kelas: ${kelas} • Semester: ${semester} • Tahun Pelajaran: ${school.tahunPelajaran}`],
-    [],
-    [
+  const ws = buildStyledExcelSheet({
+    title: `REKAP NILAI KURIKULUM MERDEKA: ${mapel.toUpperCase()}`,
+    subtitle: `${school.namaSekolah || 'SD NEGERI BALIL'} • Kelas: ${kelas} • Semester: ${semester} • Tahun Pelajaran: ${school.tahunPelajaran}`,
+    headers: [
       'NO',
       'NISN',
       'NAMA SISWA',
@@ -345,7 +265,7 @@ export function exportSubjectScoresToExcel(
       'DESKRIPSI CAPAIAN TERTINGGI',
       'DESKRIPSI CAPAIAN TERENDAH'
     ],
-    ...scores.map((sc, idx) => [
+    rows: scores.map((sc, idx) => [
       idx + 1,
       sc.nisn,
       sc.namaSiswa,
@@ -363,33 +283,20 @@ export function exportSubjectScoresToExcel(
       sc.lmScores?.lm4 ?? '',
       sc.sasNonTes ?? '',
       sc.sasTes ?? '',
-      sc.naSumatifTp !== undefined ? sc.naSumatifTp.toFixed(2) : '',
-      sc.naSumatifLm !== undefined ? sc.naSumatifLm.toFixed(2) : '',
-      sc.naSumatifSas !== undefined ? sc.naSumatifSas.toFixed(2) : '',
+      sc.naSumatifTp !== undefined ? Number(sc.naSumatifTp.toFixed(2)) : '',
+      sc.naSumatifLm !== undefined ? Number(sc.naSumatifLm.toFixed(2)) : '',
+      sc.naSumatifSas !== undefined ? Number(sc.naSumatifSas.toFixed(2)) : '',
       sc.nilaiAkhir || '',
       sc.deskripsiTercapai || '',
       sc.deskripsiPerluPeningkatan || ''
     ])
-  ];
+  });
 
-  const ws = XLSX.utils.aoa_to_sheet(rows);
-  ws['!cols'] = [
-    { wch: 5 },
-    { wch: 16 },
-    { wch: 28 },
-    { wch: 6 }, { wch: 6 }, { wch: 6 }, { wch: 6 },
-    { wch: 6 }, { wch: 6 }, { wch: 6 }, { wch: 6 },
-    { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 8 },
-    { wch: 9 }, { wch: 9 },
-    { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 14 },
-    { wch: 45 }, { wch: 45 }
-  ];
-
-  const sheetName = `Nilai ${mapel.replace(/[:\\/?*[\]]/g, '').slice(0, 25)}`;
-  XLSX.utils.book_append_sheet(wb, ws, sheetName);
+  const sheetName = `Nilai ${mapel}`;
+  appendStyledSheet(wb, ws, sheetName);
 
   const safeFilename = `Nilai_${mapel.replace(/\s+/g, '_')}_Kelas_${kelas}_Sem_${semester}.xlsx`;
-  XLSX.writeFile(wb, safeFilename);
+  saveStyledWorkbook(wb, safeFilename);
 }
 
 /**
@@ -486,7 +393,7 @@ export function exportClassComprehensiveWorkbook(
   kelas: ClassLevel | string,
   semester: SemesterType
 ) {
-  const wb = XLSX.utils.book_new();
+  const wb = createStyledWorkbook();
   const siswaKelas = db.siswa.filter((s) => s.kelas === kelas);
   const mapelList = db.mataPelajaran;
 
@@ -517,14 +424,10 @@ export function exportClassComprehensiveWorkbook(
     rankMap.set(item.student.idSiswa, idx + 1);
   });
 
-  const legerRows: (string | number)[][] = [
-    [db.sekolah.namaPemerintah || 'PEMERINTAH KABUPATEN PEGUNUNGAN BINTANG'],
-    [db.sekolah.namaInstansi || 'DINAS PENDIDIKAN DAN PENGAJARAN'],
-    [db.sekolah.namaSekolah || 'SD NEGERI BALIL'],
-    [`BUKU LEGER NILAI & PERINGKAT KELAS ${kelas}`],
-    [`Semester: ${semester} • Tahun Pelajaran: ${db.sekolah.tahunPelajaran} • Kurikulum Merdeka`],
-    [],
-    [
+  const wsLeger = buildStyledExcelSheet({
+    title: `BUKU LEGER NILAI & PERINGKAT KELAS ${kelas}`,
+    subtitle: `${db.sekolah.namaSekolah || 'SD NEGERI BALIL'} • Semester: ${semester} • Tahun Pelajaran: ${db.sekolah.tahunPelajaran}`,
+    headers: [
       'RANK',
       'NISN',
       'NAMA SISWA',
@@ -533,16 +436,7 @@ export function exportClassComprehensiveWorkbook(
       'TOTAL NILAI',
       'RATA-RATA'
     ],
-    [
-      '(1)',
-      '(2)',
-      '(3)',
-      '(4)',
-      ...mapelList.map((_, i) => `(${i + 5})`),
-      `(${mapelList.length + 5})`,
-      `(${mapelList.length + 6})`
-    ],
-    ...ranked.map((item) => [
+    rows: ranked.map((item) => [
       rankMap.get(item.student.idSiswa) || '-',
       item.student.nisn,
       item.student.namaSiswa,
@@ -551,24 +445,34 @@ export function exportClassComprehensiveWorkbook(
       item.total,
       item.avg
     ])
-  ];
-
-  const wsLeger = XLSX.utils.aoa_to_sheet(legerRows);
-  wsLeger['!cols'] = [
-    { wch: 8 },
-    { wch: 16 },
-    { wch: 28 },
-    { wch: 6 },
-    ...mapelList.map(() => ({ wch: 14 })),
-    { wch: 14 },
-    { wch: 14 }
-  ];
-  XLSX.utils.book_append_sheet(wb, wsLeger, 'Leger Nilai');
+  });
+  appendStyledSheet(wb, wsLeger, 'Leger Nilai');
 
   // --- SHEET 2: DATA SISWA ---
-  const studentRows: (string | number)[][] = [
-    ['NO', 'NISN', 'NIS', 'NAMA SISWA', 'JK', 'TEMPAT LAHIR', 'TGL LAHIR', 'AGAMA', 'KELAS', 'FASE', 'NAMA AYAH', 'NAMA IBU', 'PEKERJAAN AYAH', 'PEKERJAAN IBU', 'NAMA WALI', 'PEKERJAAN WALI', 'ALAMAT WALI', 'ALAMAT'],
-    ...siswaKelas.map((s, idx) => [
+  const wsStudents = buildStyledExcelSheet({
+    title: `DATA POKOK SISWA KELAS ${kelas}`,
+    subtitle: `${db.sekolah.namaSekolah || 'SD NEGERI BALIL'} • Tahun Pelajaran: ${db.sekolah.tahunPelajaran}`,
+    headers: [
+      'NO',
+      'NISN',
+      'NIS',
+      'NAMA SISWA',
+      'JK',
+      'TEMPAT LAHIR',
+      'TGL LAHIR',
+      'AGAMA',
+      'KELAS',
+      'FASE',
+      'NAMA AYAH',
+      'NAMA IBU',
+      'PEKERJAAN AYAH',
+      'PEKERJAAN IBU',
+      'NAMA WALI',
+      'PEKERJAAN WALI',
+      'ALAMAT WALI',
+      'ALAMAT'
+    ],
+    rows: siswaKelas.map((s, idx) => [
       idx + 1,
       s.nisn,
       s.nis || '-',
@@ -588,9 +492,8 @@ export function exportClassComprehensiveWorkbook(
       s.alamatWali || '-',
       s.alamat || '-'
     ])
-  ];
-  const wsStudents = XLSX.utils.aoa_to_sheet(studentRows);
-  XLSX.utils.book_append_sheet(wb, wsStudents, 'Data Siswa');
+  });
+  appendStyledSheet(wb, wsStudents, 'Data Siswa');
 
   // --- SHEET 3+: NILAI PER MATA PELAJARAN ---
   mapelList.forEach((mapel) => {
@@ -610,11 +513,11 @@ export function exportClassComprehensiveWorkbook(
       };
     });
 
-    const mapelRows: (string | number)[][] = [
-      [`NILAI: ${mapel.mataPelajaran.toUpperCase()} - KELAS ${kelas} SEMESTER ${semester}`],
-      [],
-      ['NO', 'NISN', 'NAMA SISWA', 'FORMATIF', 'SUMATIF', 'NILAI AKHIR', 'PREDIKAT', 'CAPAIAN', 'DESKRIPSI RAPOR'],
-      ...mapelScores.map((sc, idx) => [
+    const wsMapel = buildStyledExcelSheet({
+      title: `NILAI: ${mapel.mataPelajaran.toUpperCase()}`,
+      subtitle: `Kelas: ${kelas} • Semester: ${semester} • Tahun Pelajaran: ${db.sekolah.tahunPelajaran}`,
+      headers: ['NO', 'NISN', 'NAMA SISWA', 'FORMATIF', 'SUMATIF', 'NILAI AKHIR', 'PREDIKAT', 'CAPAIAN', 'DESKRIPSI RAPOR'],
+      rows: mapelScores.map((sc, idx) => [
         idx + 1,
         sc.nisn,
         sc.namaSiswa,
@@ -625,26 +528,13 @@ export function exportClassComprehensiveWorkbook(
         sc.capaianKompetensi,
         sc.deskripsiRapor
       ])
-    ];
+    });
 
-    const wsMapel = XLSX.utils.aoa_to_sheet(mapelRows);
-    wsMapel['!cols'] = [
-      { wch: 6 },
-      { wch: 16 },
-      { wch: 28 },
-      { wch: 10 },
-      { wch: 10 },
-      { wch: 12 },
-      { wch: 14 },
-      { wch: 16 },
-      { wch: 45 }
-    ];
-    const cleanSheetName = mapel.mataPelajaran.replace(/[:\\/?*[\]]/g, '').slice(0, 25);
-    XLSX.utils.book_append_sheet(wb, wsMapel, cleanSheetName);
+    appendStyledSheet(wb, wsMapel, mapel.mataPelajaran);
   });
 
   const safeFilename = `Buku_Nilai_Komplit_Wali_Kelas_${kelas}_Sem_${semester}_${db.sekolah.namaSekolah.replace(/\s+/g, '_')}.xlsx`;
-  XLSX.writeFile(wb, safeFilename);
+  saveStyledWorkbook(wb, safeFilename);
 }
 
 /**

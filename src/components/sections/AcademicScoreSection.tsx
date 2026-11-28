@@ -32,14 +32,22 @@ import {
   getPredikatFromScore,
   getCapaianFromScore,
   clampScore,
-  formatStudentCallName
+  formatStudentCallName,
+  isAgamaSubjectName,
+  getLingkupMateriScopeKey,
+  resolveLingkupMateriTitles
 } from '../../utils/tpDescriptionHelper';
 import {
   exportSubjectScoresToExcel,
   exportSubjectScoresToCsv,
   exportClassComprehensiveWorkbook
 } from '../../utils/exportHelper';
-import * as XLSX from 'xlsx';
+import {
+  buildStyledExcelSheet,
+  createStyledWorkbook,
+  appendStyledSheet,
+  saveStyledWorkbook
+} from '../../utils/excelTableHelper';
 import { parseAndImportTemplate, ImportResult } from '../../utils/templateImporter';
 import { matchesStudentScore, isPlaceholderNisn } from '../../utils/studentSyncHelper';
 
@@ -147,14 +155,23 @@ export const AcademicScoreSection: React.FC = () => {
       selectedMapel,
       selectedKelas,
       db.tujuanPembelajaran,
-      refAgama
+      refAgama,
+      Boolean(agamaFilter)
     );
   }, [selectedMapel, selectedKelas, db.tujuanPembelajaran, agamaFilter, displayedSiswa]);
 
   const activeTpSlots = useMemo(() => resolveTpSlots(activeTpList), [activeTpList]);
 
-  const lmScopeKey = `${selectedKelas}::${selectedMapel}`;
-  const lmTitles = db.lingkupMateriTitles?.[lmScopeKey] || {};
+  const activeAgamaForLm = isAgamaSubjectName(selectedMapel)
+    ? agamaFilter || displayedSiswa[0]?.agama || 'Semua'
+    : undefined;
+  const lmScopeKey = getLingkupMateriScopeKey(selectedKelas, selectedMapel, activeAgamaForLm);
+  const lmTitles = resolveLingkupMateriTitles(
+    db.lingkupMateriTitles,
+    selectedKelas,
+    selectedMapel,
+    activeAgamaForLm
+  );
 
   const visibleTpKeys = useMemo(() => {
     if (showHiddenColumns) {
@@ -191,7 +208,12 @@ export const AcademicScoreSection: React.FC = () => {
 
     if (existing) {
       if (hasKurikulumMerdekaInputs(existing)) {
-        const subjectLmTitles = db.lingkupMateriTitles?.[`${selectedKelas}::${mapelName}`];
+        const subjectLmTitles = resolveLingkupMateriTitles(
+          db.lingkupMateriTitles,
+          selectedKelas,
+          mapelName,
+          s.agama
+        );
         const callName = formatStudentCallName(s.namaSiswa, s.bukuInduk?.namaPanggilan);
         const km = calculateKurikulumMerdekaScores(
           existing,
@@ -318,12 +340,18 @@ export const AcademicScoreSection: React.FC = () => {
       db.tujuanPembelajaran,
       studentObj.agama
     );
+    const studentLmTitles = resolveLingkupMateriTitles(
+      db.lingkupMateriTitles,
+      selectedKelas,
+      selectedMapel,
+      studentObj.agama
+    );
     const callName = formatStudentCallName(studentObj.namaSiswa, studentObj.bukuInduk?.namaPanggilan);
     const km = calculateKurikulumMerdekaScores(
       draft,
       matchedTps,
       selectedMapel,
-      lmTitles,
+      studentLmTitles,
       db.kkmSettings,
       callName
     );
@@ -558,7 +586,12 @@ export const AcademicScoreSection: React.FC = () => {
           student.agama
         );
         const useKm = existing ? hasKurikulumMerdekaInputs(existing) : false;
-        const subjectLmTitles = db.lingkupMateriTitles?.[`${student.kelas}::${mapel.mataPelajaran}`];
+        const subjectLmTitles = resolveLingkupMateriTitles(
+          db.lingkupMateriTitles,
+          student.kelas,
+          mapel.mataPelajaran,
+          student.agama
+        );
         const callName = formatStudentCallName(student.namaSiswa, student.bukuInduk?.namaPanggilan);
         const km = useKm && existing
           ? calculateKurikulumMerdekaScores(
@@ -766,13 +799,10 @@ export const AcademicScoreSection: React.FC = () => {
   };
 
   const handleDownloadTemplate = () => {
-    const schoolName = db.sekolah.namaSekolah || 'SD NEGERI BALIL';
     const schoolYear = db.sekolah.tahunPelajaran || '2026/2027';
-    const pemda = db.sekolah.namaPemerintah || 'PEMERINTAH KABUPATEN PEGUNUNGAN BINTANG';
-    const instansi = db.sekolah.namaInstansi || 'DINAS PENDIDIKAN DAN PENGAJARAN';
     const localScores: AcademicScore[] = Object.values(rows);
 
-    const wb = XLSX.utils.book_new();
+    const wb = createStyledWorkbook();
     const columns = [
       'NISN',
       'Nama Siswa',
@@ -801,15 +831,11 @@ export const AcademicScoreSection: React.FC = () => {
       'Deskripsi Capaian Terendah'
     ];
 
-    const aoaData: (string | number)[][] = [
-      [pemda],
-      [instansi],
-      [schoolName],
-      [`REKAP NILAI KURIKULUM MERDEKA: ${selectedMapel.toUpperCase()}`],
-      [`Kelas: ${selectedKelas} • Semester: ${selectedSemester} • Tahun Pelajaran: ${schoolYear}`],
-      [],
-      ['NO', ...columns],
-      ...localScores.map((s, idx) => [
+    const ws = buildStyledExcelSheet({
+      title: `REKAP NILAI KURIKULUM MERDEKA: ${selectedMapel.toUpperCase()}`,
+      subtitle: `Mata Pelajaran: ${selectedMapel} • Kelas: ${selectedKelas} • Semester: ${selectedSemester} • Tahun Pelajaran: ${schoolYear}`,
+      headers: ['NO', ...columns],
+      rows: localScores.map((s, idx) => [
         idx + 1,
         s.nisn,
         s.namaSiswa,
@@ -830,33 +856,19 @@ export const AcademicScoreSection: React.FC = () => {
         s.lmScores?.lm4 ?? '',
         s.sasNonTes ?? '',
         s.sasTes ?? '',
-        s.naSumatifTp !== undefined ? s.naSumatifTp.toFixed(2) : '',
-        s.naSumatifLm !== undefined ? s.naSumatifLm.toFixed(2) : '',
-        s.naSumatifSas !== undefined ? s.naSumatifSas.toFixed(2) : '',
+        s.naSumatifTp !== undefined ? Number(s.naSumatifTp.toFixed(2)) : '',
+        s.naSumatifLm !== undefined ? Number(s.naSumatifLm.toFixed(2)) : '',
+        s.naSumatifSas !== undefined ? Number(s.naSumatifSas.toFixed(2)) : '',
         s.nilaiAkhir || '',
         s.deskripsiTercapai || '',
         s.deskripsiPerluPeningkatan || ''
-      ])
-    ];
+      ]),
+      minTotalRows: 19
+    });
 
-    const ws = XLSX.utils.aoa_to_sheet(aoaData);
-    ws['!cols'] = [
-      { wch: 5 },
-      { wch: 16 },
-      { wch: 28 },
-      { wch: 8 },
-      { wch: 10 },
-      { wch: 28 },
-      { wch: 7 }, { wch: 7 }, { wch: 7 }, { wch: 7 },
-      { wch: 7 }, { wch: 7 }, { wch: 7 }, { wch: 7 },
-      { wch: 7 }, { wch: 7 }, { wch: 7 }, { wch: 7 },
-      { wch: 9 }, { wch: 9 },
-      { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 14 },
-      { wch: 45 }, { wch: 45 }
-    ];
-    XLSX.utils.book_append_sheet(wb, ws, 'Rekap Nilai');
+    appendStyledSheet(wb, ws, 'Rekap Nilai');
     const safeName = selectedMapel.toLowerCase().replace(/[^a-z0-9]/g, '-');
-    XLSX.writeFile(wb, `template-rekap-nilai-${safeName}-kelas-${selectedKelas}.xlsx`);
+    saveStyledWorkbook(wb, `template-rekap-nilai-${safeName}-kelas-${selectedKelas}.xlsx`);
     showSaveNotification(`Template Rekap Nilai ${selectedMapel} berhasil diunduh!`);
   };
 

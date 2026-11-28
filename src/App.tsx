@@ -144,19 +144,23 @@ const MainContent: React.FC = () => {
   ].includes(activeMenu);
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-950 flex flex-col font-sans text-slate-800 dark:text-slate-100 antialiased print:bg-white print:h-auto print:min-h-0 print:block transition-colors duration-200">
+    <div
+      className={`min-h-screen flex flex-col font-sans text-slate-800 dark:text-slate-100 antialiased print:bg-white print:h-auto print:min-h-0 print:block transition-colors duration-200 ${
+        isReportViewMenu ? 'bg-white dark:bg-white dark:text-slate-900' : 'bg-slate-100 dark:bg-slate-950'
+      }`}
+    >
       <div className={isReportPreviewModalOpen ? 'print:hidden' : ''}>
         <Header />
         <div className="flex flex-1 overflow-hidden print:overflow-visible print:h-auto print:block">
           <Sidebar />
           <main
             className={`flex-1 overflow-y-auto h-[calc(100vh-89px)] print:overflow-visible print:h-auto print:block print:p-0 print:m-0 print:w-full print:max-w-none print:bg-white transition-colors duration-200 ${
-              displayMode === 'full'
+              isReportViewMenu
+                ? 'p-1 sm:p-2 bg-white dark:bg-white'
+                : displayMode === 'full'
                 ? 'p-1.5 sm:p-2.5'
                 : displayMode === 'hp'
                 ? 'p-2 sm:p-3 bg-slate-200/50 dark:bg-slate-900/80'
-                : isReportViewMenu
-                ? 'p-1.5 sm:p-2.5 dark:bg-slate-900'
                 : 'p-4 sm:p-6 lg:p-8 dark:bg-slate-900'
             }`}
           >

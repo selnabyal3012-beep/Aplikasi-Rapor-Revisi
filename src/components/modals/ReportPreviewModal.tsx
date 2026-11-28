@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Eye,
+  EyeOff,
   FileText,
   School,
   User,
@@ -65,7 +66,9 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
     printScale,
     setPrintScale,
     paperWidthPercent,
-    setPaperWidthPercent
+    setPaperWidthPercent,
+    printShowEkskul,
+    setPrintShowEkskul
   } = useApp();
 
   const adjustMargin = (side: 'top' | 'bottom' | 'left' | 'right', delta: number) => {
@@ -223,7 +226,7 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-slate-950/80 backdrop-blur-md overflow-hidden animate-in fade-in duration-200 print:static print:inset-auto print:bg-white print:overflow-visible print:block print:h-auto">
+    <div className="fixed inset-0 z-50 flex flex-col bg-white overflow-hidden animate-in fade-in duration-200 print:static print:inset-auto print:bg-white print:overflow-visible print:block print:h-auto">
       <style>{`
         @media print {
           @page {
@@ -235,6 +238,7 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
             zoom: 1 !important;
             width: 100% !important;
             max-width: 100% !important;
+            background: #ffffff !important;
           }
           .print-last-sheet {
             page-break-after: auto !important;
@@ -524,15 +528,30 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
             </button>
           </div>
 
+          {/* Toggle Show/Hide Ekstrakurikuler */}
+          <button
+            type="button"
+            onClick={() => setPrintShowEkskul(!printShowEkskul)}
+            className={`h-7 px-2 inline-flex items-center gap-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+              printShowEkskul
+                ? 'bg-slate-800 hover:bg-slate-700 text-emerald-300 border-emerald-500/40'
+                : 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border-amber-400/50'
+            }`}
+            title={printShowEkskul ? 'Sembunyikan tabel Ekstrakurikuler' : 'Tampilkan tabel Ekstrakurikuler'}
+          >
+            {printShowEkskul ? <Eye size={12} /> : <EyeOff size={12} />}
+            <span>{printShowEkskul ? 'Sembunyikan Ekskul' : 'Tampilkan Ekskul'}</span>
+          </button>
+
           {/* Print Button */}
           <button
             type="button"
             onClick={handlePrint}
-            className="h-8 px-3 inline-flex items-center gap-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-lg text-xs font-extrabold shadow-xs cursor-pointer transition-all ring-1 ring-emerald-400/40"
+            className="h-7 px-2.5 inline-flex items-center gap-1 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-lg text-xs font-extrabold shadow-xs cursor-pointer transition-all ring-1 ring-emerald-400/40"
             title="Cetak Sekarang (Printer / PDF)"
             aria-label="Cetak Sekarang"
           >
-            <Printer size={15} className="text-amber-300" />
+            <Printer size={14} className="text-amber-300" />
             <span>Cetak</span>
           </button>
 
@@ -619,9 +638,9 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
       </div>
 
       {/* Main Preview Scroll Area */}
-      <div className="flex-1 overflow-auto p-4 sm:p-8 bg-slate-950/60 print:p-0 print:overflow-visible print:bg-white print:block flex justify-center">
+      <div className="flex-1 overflow-auto p-3 sm:p-6 bg-white print:p-0 print:overflow-visible print:bg-white print:block flex justify-center">
         <div
-          className={`report-preview-zoom-stage space-y-8 transition-transform origin-top w-fit min-w-0 ${
+          className={`report-preview-zoom-stage space-y-6 transition-transform origin-top w-fit min-w-0 bg-white ${
             paperOrientation === 'landscape'
               ? 'report-paper-sheet--landscape'
               : 'report-paper-sheet--portrait'
@@ -634,21 +653,21 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
         >
           {/* HAL 1: KAVER */}
           {(activeTab === 'semua' || activeTab === 'kaver') && (
-            <div className={`report-typography-scope report-paper-sheet bg-white rounded-xl shadow-2xl border border-slate-300 overflow-hidden print:border-none print:shadow-none print:p-0 print-page-break print:m-0 mx-auto ${activeTab === 'kaver' ? 'print-last-sheet' : ''}`}>
+            <div className={`report-typography-scope report-paper-sheet bg-white border border-slate-200 shadow-2xs overflow-hidden print:border-none print:shadow-none print:p-0 print-page-break print:m-0 mx-auto ${activeTab === 'kaver' ? 'print-last-sheet' : ''}`}>
               <ReportCoverPage sekolah={db.sekolah} student={currentStudent} paperSize={paperSize} paperOrientation={paperOrientation} fontFamily={printFontFamily} fontSize={printFontSize} />
             </div>
           )}
 
           {/* HAL 2: SEKOLAH */}
           {(activeTab === 'semua' || activeTab === 'sekolah') && (
-            <div className={`report-typography-scope report-paper-sheet bg-white rounded-xl shadow-2xl border border-slate-300 overflow-hidden print:border-none print:shadow-none print:p-0 print-page-break print:m-0 mx-auto ${activeTab === 'sekolah' ? 'print-last-sheet' : ''}`}>
+            <div className={`report-typography-scope report-paper-sheet bg-white border border-slate-200 shadow-2xs overflow-hidden print:border-none print:shadow-none print:p-0 print-page-break print:m-0 mx-auto ${activeTab === 'sekolah' ? 'print-last-sheet' : ''}`}>
               <ReportSchoolIdentityPage sekolah={db.sekolah} paperSize={paperSize} paperOrientation={paperOrientation} fontFamily={printFontFamily} fontSize={printFontSize} />
             </div>
           )}
 
           {/* HAL 3: SISWA */}
           {(activeTab === 'semua' || activeTab === 'siswa') && (
-            <div className={`report-typography-scope report-paper-sheet bg-white rounded-xl shadow-2xl border border-slate-300 overflow-hidden print:border-none print:shadow-none print:p-0 print-page-break print:m-0 mx-auto ${activeTab === 'siswa' ? 'print-last-sheet' : ''}`}>
+            <div className={`report-typography-scope report-paper-sheet bg-white border border-slate-200 shadow-2xs overflow-hidden print:border-none print:shadow-none print:p-0 print-page-break print:m-0 mx-auto ${activeTab === 'siswa' ? 'print-last-sheet' : ''}`}>
               <ReportStudentIdentityPage sekolah={db.sekolah} student={currentStudent} paperSize={paperSize} paperOrientation={paperOrientation} fontFamily={printFontFamily} fontSize={printFontSize} />
             </div>
           )}
@@ -656,7 +675,7 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
           {/* HAL 4: LEMBAR NILAI (BAGIAN 1) */}
           {(activeTab === 'semua' || activeTab === 'nilai') && (
             <div
-              className="report-typography-scope report-paper-sheet bg-white rounded-xl shadow-2xl border border-slate-300 overflow-hidden print:border-none print:shadow-none print:p-0 print:m-0 print-page-break text-slate-900"
+              className="report-typography-scope report-paper-sheet bg-white border border-slate-200 shadow-2xs overflow-hidden print:border-none print:shadow-none print:p-0 print:m-0 print-page-break text-slate-900"
               style={{ fontFamily: reportFontCss, fontSize: printFontSize, lineHeight: printLineHeight }}
             >
               <ReportAcademicHeaderAndScores
@@ -678,7 +697,7 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
           {/* HAL 5: LANJUTAN LEMBAR NILAI (BAGIAN 2 + MUATAN LOKAL) */}
           {(activeTab === 'semua' || activeTab === 'nilai') && hasPart2 && (
             <div
-              className="report-typography-scope report-paper-sheet bg-white rounded-xl shadow-2xl border border-slate-300 overflow-hidden print:border-none print:shadow-none print:p-0 print:m-0 print-page-break text-slate-900"
+              className="report-typography-scope report-paper-sheet bg-white border border-slate-200 shadow-2xs overflow-hidden print:border-none print:shadow-none print:p-0 print:m-0 print-page-break text-slate-900"
               style={{ fontFamily: reportFontCss, fontSize: printFontSize, lineHeight: printLineHeight }}
             >
               <ReportAcademicHeaderAndScores
@@ -700,10 +719,12 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
           {/* HAL 6: EKSTRAKURIKULER, KETIDAKHADIRAN, KEPUTUSAN (SEM 2) & TTD */}
           {(activeTab === 'semua' || activeTab === 'ttd') && (
             <div
-              className="report-typography-scope report-paper-sheet bg-white rounded-xl shadow-2xl border border-slate-300 overflow-hidden print:border-none print:shadow-none print:p-0 print:m-0 print-last-sheet text-slate-900"
+              className="report-typography-scope report-paper-sheet bg-white border border-slate-200 shadow-2xs overflow-hidden print:border-none print:shadow-none print:p-0 print:m-0 print-last-sheet text-slate-900"
               style={{ fontFamily: reportFontCss, fontSize: printFontSize, lineHeight: printLineHeight }}
             >
-              <ReportExtracurricularTable studentEkskul={studentEkskul} minRows={5} />
+              {printShowEkskul && (
+                <ReportExtracurricularTable studentEkskul={studentEkskul} minRows={5} />
+              )}
 
               {/* Catatan Wali Kelas, Ketidakhadiran, Keputusan (Semester 2) & Tanda Tangan */}
               <ReportBottomSection

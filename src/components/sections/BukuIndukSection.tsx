@@ -25,7 +25,12 @@ import {
   Maximize2,
   Minimize2
 } from 'lucide-react';
-import * as XLSX from 'xlsx';
+import {
+  buildStyledExcelSheet,
+  createStyledWorkbook,
+  appendStyledSheet,
+  saveStyledWorkbook
+} from '../../utils/excelTableHelper';
 import { useApp, PAPER_SIZE_MAP, getReportFontCssStack } from '../../context/AppContext';
 import {
   BukuIndukProfile,
@@ -380,51 +385,103 @@ export const BukuIndukSection: React.FC = () => {
 
   // Export Excel Buku Induk
   const handleExportExcel = () => {
-    const wb = XLSX.utils.book_new();
+    const wb = createStyledWorkbook();
     const targetList = studentsToRender.length > 0 ? studentsToRender : siswaKelas;
+
+    const biodataHeaders = [
+      'NO',
+      'No Induk (NIS)',
+      'NISN',
+      'Nama Lengkap',
+      'Nama Panggilan',
+      'L/P',
+      'Tempat Lahir',
+      'Tanggal Lahir',
+      'Agama',
+      'Kewarganegaraan',
+      'Anak Ke',
+      'Saudara Kandung',
+      'Bahasa Sehari-hari',
+      'Alamat Siswa',
+      'No. Telepon',
+      'Tinggal Dengan',
+      'Golongan Darah',
+      'Tinggi/Berat Badan',
+      'Asal Sekolah / TK',
+      'Diterima Kelas / Tanggal',
+      'Nama Ayah',
+      'Pekerjaan Ayah',
+      'Pendidikan Ayah',
+      'Nama Ibu',
+      'Pekerjaan Ibu',
+      'Pendidikan Ibu',
+      'Nama Wali',
+      'Pekerjaan Wali',
+      'Kegemaran / Hobi',
+      'Status / Kelulusan'
+    ];
 
     const biodataRows = targetList.map((s, idx) => {
       const bi = s.bukuInduk || {};
-      return {
-        No: idx + 1,
-        'No Induk (NIS)': cleanVal(s.nis),
-        NISN: displayNisn(s.nisn),
-        'Nama Lengkap': s.namaSiswa,
-        'Nama Panggilan': cleanVal(bi.namaPanggilan),
-        'L/P': s.jenisKelamin,
-        'Tempat Lahir': cleanVal(s.tempatLahir),
-        'Tanggal Lahir': formatDateIndo(s.tanggalLahir),
-        Agama: cleanVal(s.agama),
-        Kewarganegaraan: cleanVal(bi.kewarganegaraan, 'Indonesia'),
-        'Anak Ke': cleanVal(bi.anakKe),
-        'Saudara Kandung': cleanVal(bi.jumlahSaudaraKandung),
-        'Bahasa Sehari-hari': cleanVal(bi.bahasaSehariHari),
-        'Alamat Siswa': cleanVal(s.alamat),
-        'No. Telepon': cleanVal(s.telepon),
-        'Tinggal Dengan': cleanVal(bi.tinggalDengan),
-        'Golongan Darah': cleanVal(bi.golonganDarah),
-        'Tinggi/Berat Badan': [bi.tinggiBadan ? `${bi.tinggiBadan} cm` : '', bi.beratBadan ? `${bi.beratBadan} kg` : ''].filter(Boolean).join(' / ') || '-',
-        'Asal Sekolah / TK': cleanVal(bi.asalTkPaud || s.sekolahAsal),
-        'Diterima Kelas / Tanggal': `${cleanVal(s.diterimaKelas, `Kelas ${s.kelas}`)} (${cleanVal(s.diterimaTanggal)})`,
-        'Nama Ayah': cleanVal(s.namaAyah),
-        'Pekerjaan Ayah': cleanVal(s.pekerjaanAyah),
-        'Pendidikan Ayah': cleanVal(bi.pendidikanAyah),
-        'Nama Ibu': cleanVal(s.namaIbu),
-        'Pekerjaan Ibu': cleanVal(s.pekerjaanIbu),
-        'Pendidikan Ibu': cleanVal(bi.pendidikanIbu),
-        'Nama Wali': cleanVal(s.namaWali),
-        'Pekerjaan Wali': cleanVal(s.pekerjaanWali),
-        'Kegemaran / Hobi': [bi.hobiKesenian, bi.hobiOlahraga, bi.hobiOrganisasi].filter(Boolean).join(', ') || '-',
-        'Status / Kelulusan': cleanVal(bi.melanjutkanKe || s.statusSiswa)
-      };
+      return [
+        idx + 1,
+        cleanVal(s.nis),
+        displayNisn(s.nisn),
+        s.namaSiswa,
+        cleanVal(bi.namaPanggilan),
+        s.jenisKelamin,
+        cleanVal(s.tempatLahir),
+        formatDateIndo(s.tanggalLahir),
+        cleanVal(s.agama),
+        cleanVal(bi.kewarganegaraan, 'Indonesia'),
+        cleanVal(bi.anakKe),
+        cleanVal(bi.jumlahSaudaraKandung),
+        cleanVal(bi.bahasaSehariHari),
+        cleanVal(s.alamat),
+        cleanVal(s.telepon),
+        cleanVal(bi.tinggalDengan),
+        cleanVal(bi.golonganDarah),
+        [bi.tinggiBadan ? `${bi.tinggiBadan} cm` : '', bi.beratBadan ? `${bi.beratBadan} kg` : ''].filter(Boolean).join(' / ') || '-',
+        cleanVal(bi.asalTkPaud || s.sekolahAsal),
+        `${cleanVal(s.diterimaKelas, `Kelas ${s.kelas}`)} (${cleanVal(s.diterimaTanggal)})`,
+        cleanVal(s.namaAyah),
+        cleanVal(s.pekerjaanAyah),
+        cleanVal(bi.pendidikanAyah),
+        cleanVal(s.namaIbu),
+        cleanVal(s.pekerjaanIbu),
+        cleanVal(bi.pendidikanIbu),
+        cleanVal(s.namaWali),
+        cleanVal(s.pekerjaanWali),
+        [bi.hobiKesenian, bi.hobiOlahraga, bi.hobiOrganisasi].filter(Boolean).join(', ') || '-',
+        cleanVal(bi.melanjutkanKe || s.statusSiswa)
+      ];
     });
 
-    const wsBiodata = XLSX.utils.json_to_sheet(biodataRows);
-    XLSX.utils.book_append_sheet(wb, wsBiodata, 'Buku Induk Biodata');
+    const wsBiodata = buildStyledExcelSheet({
+      title: `BUKU INDUK PESERTA DIDIK - KELAS ${selectedKelas}`,
+      subtitle: `${db.sekolah.namaSekolah || 'SD NEGERI BALIL'} • Tahun Pelajaran: ${db.sekolah.tahunPelajaran} • Jumlah Siswa: ${targetList.length}`,
+      headers: biodataHeaders,
+      rows: biodataRows
+    });
+    appendStyledSheet(wb, wsBiodata, 'Buku Induk Biodata');
 
-    const nilaiRows: Record<string, string | number>[] = [];
+    const nilaiHeaders = [
+      'NO',
+      'No Induk (NIS)',
+      'NISN',
+      'Nama Siswa',
+      'Kelas',
+      'Semester',
+      'Mata Pelajaran',
+      'Kelompok',
+      'KKM',
+      'Nilai Akhir',
+      'Predikat',
+      'Deskripsi Capaian'
+    ];
+    const nilaiRows: (string | number)[][] = [];
     targetList.forEach((s) => {
-      db.mataPelajaran.forEach((m, mIdx) => {
+      db.mataPelajaran.forEach((m) => {
         const namaMapel = getNamaPelajaranAgama(m.mataPelajaran, s.agama);
         const score = db.nilaiAkademik.find(
           (n) =>
@@ -433,27 +490,32 @@ export const BukuIndukSection: React.FC = () => {
             n.kelas === s.kelas &&
             n.semester === transcriptSemester
         );
-        nilaiRows.push({
-          'No Induk (NIS)': cleanVal(s.nis),
-          NISN: displayNisn(s.nisn),
-          'Nama Siswa': s.namaSiswa,
-          Kelas: s.kelas,
-          Semester: transcriptSemester,
-          No: mIdx + 1,
-          'Mata Pelajaran': namaMapel,
-          Kelompok: m.kelompok,
-          KKM: score?.kkm ?? m.kkm ?? 70,
-          'Nilai Akhir': score?.nilaiAkhir ?? 0,
-          Predikat: score?.predikat ?? '-',
-          'Deskripsi Capaian': score?.deskripsiRapor || score?.deskripsiTercapai || '-'
-        });
+        nilaiRows.push([
+          nilaiRows.length + 1,
+          cleanVal(s.nis),
+          displayNisn(s.nisn),
+          s.namaSiswa,
+          s.kelas,
+          transcriptSemester,
+          namaMapel,
+          m.kelompok,
+          score?.kkm ?? m.kkm ?? 70,
+          score?.nilaiAkhir ?? 0,
+          score?.predikat ?? '-',
+          score?.deskripsiRapor || score?.deskripsiTercapai || '-'
+        ]);
       });
     });
 
-    const wsNilai = XLSX.utils.json_to_sheet(nilaiRows);
-    XLSX.utils.book_append_sheet(wb, wsNilai, 'Transkrip Nilai');
+    const wsNilai = buildStyledExcelSheet({
+      title: `TRANSKRIP NILAI BUKU INDUK - KELAS ${selectedKelas}`,
+      subtitle: `${db.sekolah.namaSekolah || 'SD NEGERI BALIL'} • Semester: ${transcriptSemester} • Tahun Pelajaran: ${db.sekolah.tahunPelajaran}`,
+      headers: nilaiHeaders,
+      rows: nilaiRows
+    });
+    appendStyledSheet(wb, wsNilai, 'Transkrip Nilai');
 
-    XLSX.writeFile(wb, `Buku_Induk_Siswa_Kelas_${selectedKelas}_${transcriptSemester}.xlsx`);
+    saveStyledWorkbook(wb, `Buku_Induk_Siswa_Kelas_${selectedKelas}_${transcriptSemester}.xlsx`);
     showSaveNotification(`Buku Induk Siswa (${targetList.length} siswa) berhasil diekspor ke Excel (.xlsx)!`);
   };
 

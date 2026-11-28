@@ -43,7 +43,8 @@ import {
   SCORE_INPUT_FIELDS,
   getPredikatFromScore,
   getCapaianFromScore,
-  formatStudentCallName
+  formatStudentCallName,
+  resolveLingkupMateriTitles
 } from '../utils/tpDescriptionHelper';
 import {
   syncStudentRelations,
@@ -295,6 +296,8 @@ interface AppContextType {
   setPrintColorMode: (mode: PrintColorMode) => void;
   printShowKop: boolean;
   setPrintShowKop: (show: boolean) => void;
+  printShowEkskul: boolean;
+  setPrintShowEkskul: (show: boolean) => void;
   printTableBorder: PrintTableBorder;
   setPrintTableBorder: (border: PrintTableBorder) => void;
   printPageNumbers: boolean;
@@ -922,6 +925,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return true;
   });
 
+  const [printShowEkskul, setPrintShowEkskulState] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('sdn_balil_print_show_ekskul');
+      if (saved !== null) return saved === 'true';
+    } catch {}
+    return true;
+  });
+
   const [printTableBorder, setPrintTableBorderState] = useState<PrintTableBorder>(() => {
     try {
       const saved = localStorage.getItem('sdn_balil_print_table_border');
@@ -1134,6 +1145,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showSaveNotification(show ? 'KOP & Logo resmi sekolah ditampilkan saat cetak' : 'KOP & Logo disembunyikan saat cetak (untuk kertas berkop cetak)');
   };
 
+  const setPrintShowEkskul = (show: boolean) => {
+    setPrintShowEkskulState(show);
+    try { localStorage.setItem('sdn_balil_print_show_ekskul', String(show)); } catch {}
+    showSaveNotification(show ? 'Tabel Ekstrakurikuler ditampilkan pada Rapor' : 'Tabel Ekstrakurikuler disembunyikan pada Rapor');
+  };
+
   const setPrintTableBorder = (border: PrintTableBorder) => {
     setPrintTableBorderState(border);
     try { localStorage.setItem('sdn_balil_print_table_border', border); } catch {}
@@ -1172,9 +1189,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Test Firestore connection on boot
   useEffect(() => {
-    testFirestoreConnection().catch((err) => {
-      console.warn('Firebase init check note:', err);
-    });
+    void testFirestoreConnection().catch(() => {});
 
     const unsubscribe = auth.onAuthStateChanged((user) => {
       setFirebaseUser(user);
@@ -1790,7 +1805,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const studentAgama = matchedStudent?.agama;
       const studentName = matchedStudent?.namaSiswa || existing.namaSiswa;
       const callName = formatStudentCallName(studentName, matchedStudent?.bukuInduk?.namaPanggilan);
-      const lmTitles = prev.lingkupMateriTitles?.[`${existing.kelas}::${existing.mataPelajaran}`];
+      const lmTitles = resolveLingkupMateriTitles(
+        prev.lingkupMateriTitles,
+        existing.kelas,
+        existing.mataPelajaran,
+        studentAgama
+      );
 
       if (hasKurikulumMerdekaInputs(existing)) {
         const matchedTps = getMatchedTpsForSubjectAndStudent(
@@ -2033,8 +2053,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     titles: Record<string, string>,
     silent = false
   ) => {
-    const [scopeKelas, ...scopeMapelParts] = scopeKey.split('::');
-    const scopeMapel = scopeMapelParts.join('::');
+    const [scopeKelas, scopeMapel] = scopeKey.split('::');
     const updater = (prev: DatabaseState): DatabaseState => {
       const draftPrev: DatabaseState = {
         ...prev,
@@ -2072,7 +2091,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         prev.tujuanPembelajaran,
         matchedStudent?.agama
       );
-      const lmTitles = prev.lingkupMateriTitles?.[`${canonical.kelas}::${canonical.mataPelajaran}`];
+      const lmTitles = resolveLingkupMateriTitles(
+        prev.lingkupMateriTitles,
+        canonical.kelas,
+        canonical.mataPelajaran,
+        matchedStudent?.agama
+      );
       const callName = formatStudentCallName(
         matchedStudent?.namaSiswa || canonical.namaSiswa,
         matchedStudent?.bukuInduk?.namaPanggilan
@@ -2177,7 +2201,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             if (existingIdx < 0) return;
 
             const existing = existingScores[existingIdx];
-            const lmTitles = syncedBase.lingkupMateriTitles?.[`${s.kelas}::${m.mataPelajaran}`];
+            const lmTitles = resolveLingkupMateriTitles(
+              syncedBase.lingkupMateriTitles,
+              s.kelas,
+              m.mataPelajaran,
+              s.agama
+            );
             const kkmSettings = syncedBase.kkmSettings || DEFAULT_KKM_SETTINGS;
             const callName = formatStudentCallName(s.namaSiswa, s.bukuInduk?.namaPanggilan);
             if (hasKurikulumMerdekaInputs(existing)) {
@@ -2969,8 +2998,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         nextTp = filteredTp;
 
         Object.keys(nextLm).forEach((scopeKey) => {
-          const [klsPart, ...subjParts] = scopeKey.split('::');
-          const subjNorm = subjParts.join('::').trim().toLowerCase();
+          const [klsPart, mapelPart] = scopeKey.split('::');
+          const subjNorm = (mapelPart || '').trim().toLowerCase();
           if (subjNorm === targetNorm) {
             if (scope === 'kkm_and_mapel' || !kelasOnly || klsPart === selectedKelas) {
               delete nextLm[scopeKey];
@@ -3189,6 +3218,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setPrintColorMode,
         printShowKop,
         setPrintShowKop,
+        printShowEkskul,
+        setPrintShowEkskul,
         printTableBorder,
         setPrintTableBorder,
         printPageNumbers,

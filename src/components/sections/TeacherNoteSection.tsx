@@ -9,7 +9,12 @@ import {
   Sparkles,
   X
 } from 'lucide-react';
-import * as XLSX from 'xlsx';
+import {
+  buildStyledExcelSheet,
+  createStyledWorkbook,
+  appendStyledSheet,
+  saveStyledWorkbook
+} from '../../utils/excelTableHelper';
 import { useApp } from '../../context/AppContext';
 import { TeacherNote, Student } from '../../types';
 import { StudentFilterSelect } from '../common/StudentFilterSelect';
@@ -145,16 +150,12 @@ export const TeacherNoteSection: React.FC = () => {
   };
 
   const handleExportExcel = () => {
-    const wb = XLSX.utils.book_new();
-    const data: (string | number)[][] = [
-      [db.sekolah.namaPemerintah || 'PEMERINTAH KABUPATEN PEGUNUNGAN BINTANG'],
-      [db.sekolah.namaInstansi || 'DINAS PENDIDIKAN DAN PENGAJARAN'],
-      [db.sekolah.namaSekolah || 'SD NEGERI BALIL'],
-      ['CATATAN GURU (WALI KELAS)'],
-      [`Kelas: ${selectedKelas} • Semester: ${selectedSemester} • Tahun Ajaran: ${db.sekolah.tahunPelajaran}`],
-      [],
-      ['NO', 'NISN', 'NAMA SISWA', 'KELAS', 'SEMESTER', 'CATATAN GURU'],
-      ...siswaKelas.map((s, idx) => [
+    const wb = createStyledWorkbook();
+    const ws = buildStyledExcelSheet({
+      title: 'CATATAN GURU (WALI KELAS)',
+      subtitle: `${db.sekolah.namaSekolah || 'SD NEGERI BALIL'} • Kelas: ${selectedKelas} • Semester: ${selectedSemester} • Tahun Pelajaran: ${db.sekolah.tahunPelajaran}`,
+      headers: ['NO', 'NISN', 'NAMA SISWA', 'KELAS', 'SEMESTER', 'CATATAN GURU'],
+      rows: siswaKelas.map((s, idx) => [
         idx + 1,
         s.nisn,
         s.namaSiswa,
@@ -162,18 +163,9 @@ export const TeacherNoteSection: React.FC = () => {
         selectedSemester,
         notes[s.idSiswa]?.catatanWaliKelas || ''
       ])
-    ];
-    const ws = XLSX.utils.aoa_to_sheet(data);
-    ws['!cols'] = [
-      { wch: 6 },
-      { wch: 18 },
-      { wch: 30 },
-      { wch: 10 },
-      { wch: 12 },
-      { wch: 65 }
-    ];
-    XLSX.utils.book_append_sheet(wb, ws, 'Catatan Guru');
-    XLSX.writeFile(wb, `catatan-guru-kelas-${selectedKelas}-${selectedSemester}.xlsx`);
+    });
+    appendStyledSheet(wb, ws, 'Catatan Guru');
+    saveStyledWorkbook(wb, `catatan-guru-kelas-${selectedKelas}-${selectedSemester}.xlsx`);
     showSaveNotification('Catatan Guru berhasil diekspor ke Excel (.xlsx)!');
   };
 

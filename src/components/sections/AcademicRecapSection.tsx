@@ -11,7 +11,12 @@ import {
   X,
   Check
 } from 'lucide-react';
-import * as XLSX from 'xlsx';
+import {
+  buildStyledExcelSheet,
+  createStyledWorkbook,
+  appendStyledSheet,
+  saveStyledWorkbook
+} from '../../utils/excelTableHelper';
 import { useApp } from '../../context/AppContext';
 import { StudentFilterSelect } from '../common/StudentFilterSelect';
 import { exportClassComprehensiveWorkbook, exportClassLegerToCsv } from '../../utils/exportHelper';
@@ -459,39 +464,31 @@ export const AcademicRecapSection: React.FC = () => {
   };
 
   const handleExportExcel = () => {
-    const wb = XLSX.utils.book_new();
+    const wb = createStyledWorkbook();
     const headerNames = visibleColumns.map((c) => c.label);
-    const data: (string | number)[][] = [
-      ['REKAP NILAI SISWA (LEGER NILAI AKADEMIK)'],
-      [`Nama Sekolah : ${db.sekolah.namaSekolah}`, '', `Semester : ${selectedSemester === 'Ganjil' ? 'I (Ganjil)' : 'II (Genap)'}`],
-      [`Kelas : ${db.sekolah.rombel || selectedKelas}${db.sekolah.kelasParalel || ''}`, '', `Tahun Pel. : ${db.sekolah.tahunPelajaran}`],
-      [],
-      ['NO', 'NAMA SISWA', ...headerNames, 'JUMLAH', 'RATA-RATA', 'PERINGKAT'],
-      ...classMatrix.map((row, idx) => [
-        idx + 1,
-        row.student.namaSiswa,
-        ...row.scores.map((sc) => sc ?? ''),
-        row.hasAnyScore ? row.total : '',
-        row.hasAnyScore ? row.avg : '',
-        rankMap.get(row.student.idSiswa) ?? ''
-      ]),
-      ['Jumlah', '', ...columnStats.map((st) => (st.count > 0 ? st.sum : 0)), totalSummaryStats.sumOfTotals, '', ''],
-      ['Rata-rata Kelas', '', ...columnStats.map((st) => (st.count > 0 ? st.avg : 0)), '', totalSummaryStats.avgOfAvgs, ''],
-      ['Daya Serap (%)', '', ...columnStats.map((st) => `${st.dayaSerap}%`), '', '', ''],
-      ['Ns Tertinggi', '', ...columnStats.map((st) => (st.count > 0 ? st.maxVal : 0)), '', '', ''],
-      ['Ns Terendah', '', ...columnStats.map((st) => (st.count > 0 ? st.minVal : 0)), '', '', '']
-    ];
-    const ws = XLSX.utils.aoa_to_sheet(data);
-    ws['!cols'] = [
-      { wch: 6 },
-      { wch: 30 },
-      ...visibleColumns.map(() => ({ wch: 14 })),
-      { wch: 10 },
-      { wch: 11 },
-      { wch: 11 }
-    ];
-    XLSX.utils.book_append_sheet(wb, ws, 'Rekap Nilai');
-    XLSX.writeFile(wb, `rekap-nilai-kelas-${selectedKelas}-${selectedSemester}.xlsx`);
+    const ws = buildStyledExcelSheet({
+      title: 'REKAP NILAI SISWA (LEGER NILAI AKADEMIK)',
+      subtitle: `${db.sekolah.namaSekolah} • Kelas: ${db.sekolah.rombel || selectedKelas}${db.sekolah.kelasParalel || ''} • Semester: ${selectedSemester === 'Ganjil' ? 'I (Ganjil)' : 'II (Genap)'} • Tahun Pelajaran: ${db.sekolah.tahunPelajaran}`,
+      headers: ['NO', 'NAMA SISWA', ...headerNames, 'JUMLAH', 'RATA-RATA', 'PERINGKAT'],
+      rows: [
+        ...classMatrix.map((row, idx) => [
+          idx + 1,
+          row.student.namaSiswa,
+          ...row.scores.map((sc) => sc ?? ''),
+          row.hasAnyScore ? row.total : '',
+          row.hasAnyScore ? row.avg : '',
+          rankMap.get(row.student.idSiswa) ?? ''
+        ]),
+        ['Jumlah', '', ...columnStats.map((st) => (st.count > 0 ? st.sum : 0)), totalSummaryStats.sumOfTotals, '', ''],
+        ['Rata-rata Kelas', '', ...columnStats.map((st) => (st.count > 0 ? st.avg : 0)), '', totalSummaryStats.avgOfAvgs, ''],
+        ['Daya Serap (%)', '', ...columnStats.map((st) => `${st.dayaSerap}%`), '', '', ''],
+        ['Ns Tertinggi', '', ...columnStats.map((st) => (st.count > 0 ? st.maxVal : 0)), '', '', ''],
+        ['Ns Terendah', '', ...columnStats.map((st) => (st.count > 0 ? st.minVal : 0)), '', '', '']
+      ],
+      summaryRowCount: 5
+    });
+    appendStyledSheet(wb, ws, 'Rekap Nilai');
+    saveStyledWorkbook(wb, `rekap-nilai-kelas-${selectedKelas}-${selectedSemester}.xlsx`);
     showSaveNotification('Leger Rekap Nilai Siswa berhasil diekspor ke Excel (.xlsx)!');
   };
 

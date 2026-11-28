@@ -7,7 +7,12 @@ import {
   Hand,
   X
 } from 'lucide-react';
-import * as XLSX from 'xlsx';
+import {
+  buildStyledExcelSheet,
+  createStyledWorkbook,
+  appendStyledSheet,
+  saveStyledWorkbook
+} from '../../utils/excelTableHelper';
 import { useApp } from '../../context/AppContext';
 import { ClassLevel, Student, StudentDecision } from '../../types';
 import { StudentFilterSelect } from '../common/StudentFilterSelect';
@@ -194,16 +199,12 @@ export const KeteranganNaikKelasSection: React.FC = () => {
   };
 
   const handleExportExcel = () => {
-    const wb = XLSX.utils.book_new();
-    const data: (string | number)[][] = [
-      [db.sekolah.namaPemerintah || 'PEMERINTAH KABUPATEN PEGUNUNGAN BINTANG'],
-      [db.sekolah.namaInstansi || 'DINAS PENDIDIKAN DAN PENGAJARAN'],
-      [db.sekolah.namaSekolah || 'SD NEGERI BALIL'],
-      ['KETERANGAN NAIK / TIDAK NAIK KELAS (SEMESTER 2)'],
-      [`Kelas: ${selectedKelas} • Tahun Pelajaran: ${db.sekolah.tahunPelajaran}`],
-      [],
-      ['NO', 'NISN', 'NAMA SISWA', 'NAIK KELAS', 'STATUS KEPUTUSAN RAPOR'],
-      ...siswaKelas.map((s, idx) => {
+    const wb = createStyledWorkbook();
+    const ws = buildStyledExcelSheet({
+      title: 'KETERANGAN NAIK / TIDAK NAIK KELAS (SEMESTER 2)',
+      subtitle: `${db.sekolah.namaSekolah || 'SD NEGERI BALIL'} • Kelas: ${selectedKelas} • Tahun Pelajaran: ${db.sekolah.tahunPelajaran}`,
+      headers: ['NO', 'NISN', 'NAMA SISWA', 'NAIK KELAS', 'STATUS KEPUTUSAN RAPOR'],
+      rows: siswaKelas.map((s, idx) => {
         const dec = getStudentDecision(s);
         const val = getOptionValue(dec);
         return [
@@ -214,11 +215,9 @@ export const KeteranganNaikKelasSection: React.FC = () => {
           dec?.statusKeputusan || 'Belum Ditetapkan'
         ];
       })
-    ];
-    const ws = XLSX.utils.aoa_to_sheet(data);
-    ws['!cols'] = [{ wch: 6 }, { wch: 16 }, { wch: 30 }, { wch: 14 }, { wch: 24 }];
-    XLSX.utils.book_append_sheet(wb, ws, 'Naik Kelas');
-    XLSX.writeFile(wb, `keterangan-naik-kelas-${selectedKelas}-semester-2.xlsx`);
+    });
+    appendStyledSheet(wb, ws, 'Naik Kelas');
+    saveStyledWorkbook(wb, `keterangan-naik-kelas-${selectedKelas}-semester-2.xlsx`);
     showSaveNotification('Data Keterangan Naik/Tidak Naik Kelas berhasil diekspor ke Excel!');
   };
 

@@ -6,7 +6,12 @@ import { StandardActionToolbar } from '../common/StandardActionToolbar';
 import { SaveStatusIndicator } from '../common/SaveStatusIndicator';
 import { StudentFilterSelect } from '../common/StudentFilterSelect';
 import { useSaveFeedback } from '../../hooks/useSaveFeedback';
-import * as XLSX from 'xlsx';
+import {
+  buildStyledExcelSheet,
+  createStyledWorkbook,
+  appendStyledSheet,
+  saveStyledWorkbook
+} from '../../utils/excelTableHelper';
 import { parseAndImportTemplate } from '../../utils/templateImporter';
 import { buildUniqueP5ScoreId, matchesStudentRecord } from '../../utils/studentSyncHelper';
 
@@ -178,17 +183,12 @@ export const P5ScoreSection: React.FC = () => {
   };
 
   const handleExportExcel = () => {
-    const wb = XLSX.utils.book_new();
-    const data: (string | number)[][] = [
-      [db.sekolah.namaPemerintah || 'PEMERINTAH KABUPATEN PEGUNUNGAN BINTANG'],
-      [db.sekolah.namaInstansi || 'DINAS PENDIDIKAN DAN PENGAJARAN'],
-      [db.sekolah.namaSekolah || 'SD NEGERI BALIL'],
-      ['PENILAIAN DIMENSI PROJEK P5'],
-      [`Projek: ${currentProjek?.namaProjek || selectedProjekId} • Kelas: ${selectedKelas} • Semester: ${selectedSemester}`],
-      [],
-      ['NO', 'NISN', 'NAMA SISWA', 'DIMENSI', 'ELEMEN', 'CAPAIAN (BB/MB/BSH/SB)', 'CATATAN PROSES'],
-      ['(1)', '(2)', '(3)', '(4)', '(5)', '(6)', '(7)'],
-      ...Object.values(scores).map((sc, idx) => [
+    const wb = createStyledWorkbook();
+    const ws = buildStyledExcelSheet({
+      title: 'PENILAIAN DIMENSI PROJEK P5',
+      subtitle: `Projek: ${currentProjek?.namaProjek || selectedProjekId} • Kelas: ${selectedKelas} • Semester: ${selectedSemester} • Tahun Pelajaran: ${db.sekolah.tahunPelajaran}`,
+      headers: ['NO', 'NISN', 'NAMA SISWA', 'DIMENSI', 'ELEMEN', 'CAPAIAN (BB/MB/BSH/SB)', 'CATATAN PROSES'],
+      rows: Object.values(scores).map((sc, idx) => [
         idx + 1,
         sc.nisn,
         sc.namaSiswa,
@@ -197,11 +197,9 @@ export const P5ScoreSection: React.FC = () => {
         sc.capaian,
         sc.deskripsi
       ])
-    ];
-    const ws = XLSX.utils.aoa_to_sheet(data);
-    ws['!cols'] = [{ wch: 6 }, { wch: 18 }, { wch: 30 }, { wch: 20 }, { wch: 20 }, { wch: 26 }, { wch: 55 }];
-    XLSX.utils.book_append_sheet(wb, ws, 'Nilai P5');
-    XLSX.writeFile(wb, `nilai-p5-${selectedProjekId}-kelas-${selectedKelas}.xlsx`);
+    });
+    appendStyledSheet(wb, ws, 'Nilai P5');
+    saveStyledWorkbook(wb, `nilai-p5-${selectedProjekId}-kelas-${selectedKelas}.xlsx`);
   };
 
   const handleImportFile = async (file: File) => {

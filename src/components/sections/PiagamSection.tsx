@@ -25,7 +25,12 @@ import {
   LogoTutWuriHandayani,
   compressLogoImageFile
 } from '../common/OfficialLogos';
-import * as XLSX from 'xlsx';
+import {
+  buildStyledExcelSheet,
+  createStyledWorkbook,
+  appendStyledSheet,
+  saveStyledWorkbook
+} from '../../utils/excelTableHelper';
 import { parseAndImportTemplate } from '../../utils/templateImporter';
 import { matchesStudentScore } from '../../utils/studentSyncHelper';
 
@@ -504,26 +509,27 @@ export const PiagamSection: React.FC = () => {
   };
 
   const handleExportExcel = () => {
-    const wb = XLSX.utils.book_new();
-    const data: (string | number)[][] = [
-      [kopLine1],
-      [kopLine2],
-      [kopTlp],
-      [titleText],
-      [diberikanKepadaText],
-      [displayedRecipientName || '-'],
-      [`NISN: ${currentStudent?.nisn || '-'} | Kelas: ${selectedKelas}`],
-      [sebagaiText],
-      [displayedRankLabel],
-      [verseLine1],
-      [verseLine2],
-      [''],
-      ['Mengetahui / ' + pengesahanOleh, db.sekolah.namaKepalaSekolah || '-', `NIP. ${db.sekolah.nipKepalaSekolah || '-'}`],
-      [tempatTanggalInput || '-', 'Wali Kelas: ' + (db.sekolah.waliKelas || '-'), `NIP. ${db.sekolah.nipWaliKelas || '-'}`]
-    ];
-    const ws = XLSX.utils.aoa_to_sheet(data);
-    XLSX.utils.book_append_sheet(wb, ws, 'Piagam');
-    XLSX.writeFile(wb, `piagam-${displayedRecipientName || 'siswa'}.xlsx`);
+    const wb = createStyledWorkbook();
+    const ws = buildStyledExcelSheet({
+      title: `${titleText || 'PIAGAM PENGHARGAAN'} - ${displayedRecipientName || '-'}`,
+      subtitle: `${db.sekolah.namaSekolah || 'SD NEGERI BALIL'} • NISN: ${currentStudent?.nisn || '-'} • Kelas: ${selectedKelas}`,
+      headers: ['NO', 'KOMPONEN PIAGAM', 'ISI / KETERANGAN'],
+      rows: [
+        [1, 'Pemerintah Daerah', kopLine1],
+        [2, 'Instansi / Sekolah', kopLine2],
+        [3, 'Alamat / Kontak', kopTlp],
+        [4, 'Judul Piagam', titleText],
+        [5, 'Diberikan Kepada', displayedRecipientName || '-'],
+        [6, 'NISN / Kelas', `${currentStudent?.nisn || '-'} / Kelas ${selectedKelas}`],
+        [7, 'Predikat / Keterangan', `${sebagaiText} ${displayedRankLabel}`.trim()],
+        [8, 'Kutipan Ayat / Motivasi', `${verseLine1} ${verseLine2}`.trim()],
+        [9, `Mengetahui (${pengesahanOleh})`, `${db.sekolah.namaKepalaSekolah || '-'} (NIP. ${db.sekolah.nipKepalaSekolah || '-'})`],
+        [10, tempatTanggalInput || 'Tempat & Tanggal', `Wali Kelas: ${db.sekolah.waliKelas || '-'} (NIP. ${db.sekolah.nipWaliKelas || '-'})`]
+      ],
+      customColWidths: [{ wch: 7 }, { wch: 28 }, { wch: 62 }]
+    });
+    appendStyledSheet(wb, ws, 'Piagam');
+    saveStyledWorkbook(wb, `piagam-${displayedRecipientName || 'siswa'}.xlsx`);
     showSaveNotification('Data Piagam berhasil diekspor ke Excel!');
   };
 

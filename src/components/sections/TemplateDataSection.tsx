@@ -33,7 +33,12 @@ import {
   AlertCircle,
   ArrowRight
 } from 'lucide-react';
-import * as XLSX from 'xlsx';
+import {
+  buildStyledExcelSheet,
+  createStyledWorkbook,
+  appendStyledSheet,
+  saveStyledWorkbook
+} from '../../utils/excelTableHelper';
 import { ClassLevel } from '../../types';
 import { useApp, MenuKey } from '../../context/AppContext';
 import { generateReportDescriptionFromTP } from '../../utils/tpDescriptionHelper';
@@ -1159,75 +1164,25 @@ export const TemplateDataSection: React.FC = () => {
 
     const schoolName = db.sekolah.namaSekolah || 'SD NEGERI BALIL';
     const schoolYear = db.sekolah.tahunPelajaran || '2026/2027';
-    const pemda = db.sekolah.namaPemerintah || 'PEMERINTAH KABUPATEN PEGUNUNGAN BINTANG';
-    const instansi = db.sekolah.namaInstansi || 'DINAS PENDIDIKAN DAN PENGAJARAN';
 
-    const wb = XLSX.utils.book_new();
+    const wb = createStyledWorkbook();
+    const headers = ['NO', ...item.columns];
+    const dataRows = effectiveRows.map((row, idx) => [idx + 1, ...row]);
 
-    // Data array
-    const aoaData: (string | number)[][] = [
-      [pemda],
-      [instansi],
-      [schoolName],
-      [`FORMAT RESMI TABEL ADMINISTRASI: ${item.menuName.toUpperCase()}`],
-      [`Tahun Pelajaran: ${schoolYear} • Kurikulum Merdeka • Kelas: ${db.sekolah.kelas || 'Semua'} • Status: ${isReal ? 'Data Riil Terkoneksi Database' : 'Format Blangko Standar'}`],
-      [], // baris kosong pemisah
-      ['NO', ...item.columns],
-      ['(1)', ...item.columns.map((_, i) => `(${i + 2})`)],
-    ];
-
-    // Masukkan baris data (riil / sampel)
-    effectiveRows.forEach((row, idx) => {
-      aoaData.push([idx + 1, ...row]);
+    const ws = buildStyledExcelSheet({
+      title: `FORMAT ${item.menuName.toUpperCase()}`,
+      subtitle: `${schoolName} • Tahun Pelajaran: ${schoolYear} • Kelas: ${db.sekolah.kelas || 'Semua'} • Status: ${isReal ? 'Data Riil Sekolah' : 'Format Blangko'}`,
+      headers,
+      rows: dataRows,
+      minTotalRows: 19,
+      extraBlankRows: isReal ? 5 : 0
     });
 
-    // Tambahkan baris kosong template berpenomoran siap pakai
-    const nextStart = effectiveRows.length + 1;
-    const emptyRowsToAdd = isReal ? 5 : 15;
-    for (let i = 0; i < emptyRowsToAdd; i++) {
-      aoaData.push([nextStart + i, ...item.columns.map(() => '')]);
-    }
-
-    const ws = XLSX.utils.aoa_to_sheet(aoaData);
-
-    // Hitung lebar kolom otomatis (Auto-fit width)
-    const colWidths = ['NO', ...item.columns].map((colName) => {
-      const lower = colName.toLowerCase();
-      if (lower === 'no') return { wch: 6 };
-      if (lower.includes('nisn')) return { wch: 18 };
-      if (lower.includes('nis')) return { wch: 14 };
-      if (lower.includes('nip')) return { wch: 24 };
-      if (lower.includes('nama')) return { wch: 32 };
-      if (lower.includes('lahir') || lower.includes('tanggal')) return { wch: 18 };
-      if (lower.includes('alamat')) return { wch: 36 };
-      if (lower.includes('deskripsi') || lower.includes('catatan') || lower.includes('keterangan') || lower.includes('capaian')) return { wch: 48 };
-      if (lower.includes('mapel') || lower.includes('pelajaran')) return { wch: 30 };
-      if (lower.includes('projek') || lower.includes('dimensi') || lower.includes('elemen')) return { wch: 36 };
-      if (lower.includes('tujuan') || lower.includes('lingkup')) return { wch: 36 };
-      return { wch: Math.max(colName.length + 4, 14) };
-    });
-    ws['!cols'] = colWidths;
-
-    // Pastikan seluruh sel data diperlakukan sebagai teks murni (tipe 's')
-    const range = XLSX.utils.decode_range(ws['!ref'] || 'A1:A1');
-    for (let R = range.s.r; R <= range.e.r; ++R) {
-      for (let C = range.s.c; C <= range.e.c; ++C) {
-        const cellAddress = XLSX.utils.encode_cell({ r: R, c: C });
-        const cell = ws[cellAddress];
-        if (cell && cell.v !== undefined && cell.v !== null) {
-          if (R >= 6 && typeof cell.v === 'string') {
-            cell.t = 's';
-          }
-        }
-      }
-    }
-
-    const cleanSheetName = item.menuName.replace(/[:\\/?*\[\]]/g, '').slice(0, 30);
-    XLSX.utils.book_append_sheet(wb, ws, cleanSheetName);
+    appendStyledSheet(wb, ws, item.menuName);
 
     const suffix = isReal ? '-data-aktif' : '';
     const fileNameXlsx = item.fileNameExcel.replace(/\.xlsx?$/, `${suffix}.xlsx`);
-    XLSX.writeFile(wb, fileNameXlsx);
+    saveStyledWorkbook(wb, fileNameXlsx);
 
     showSaveNotification(
       `Tabel Resmi Excel (.xlsx) ${item.menuName} berhasil diunduh (${isReal ? 'Data Riil Sekolah Terhubung' : 'Blangko Kosong'})!`
@@ -1242,43 +1197,28 @@ export const TemplateDataSection: React.FC = () => {
     const isReal = forceActiveData !== undefined ? forceActiveData : useActiveData;
     const schoolName = db.sekolah.namaSekolah || 'SD NEGERI BALIL';
     const schoolYear = db.sekolah.tahunPelajaran || '2026/2027';
-    const pemda = db.sekolah.namaPemerintah || 'PEMERINTAH KABUPATEN PEGUNUNGAN BINTANG';
-    const instansi = db.sekolah.namaInstansi || 'DINAS PENDIDIKAN DAN PENGAJARAN';
 
-    const wb = XLSX.utils.book_new();
+    const wb = createStyledWorkbook();
 
     TEMPLATES.forEach((item) => {
       const effectiveRows = isReal ? getActiveDataRows(item) : item.sampleRows;
+      const headers = ['NO', ...item.columns];
+      const dataRows = effectiveRows.map((row, idx) => [idx + 1, ...row]);
 
-      const aoaData: (string | number)[][] = [
-        [pemda],
-        [instansi],
-        [schoolName],
-        [`FORMAT RESMI TABEL ADMINISTRASI: ${item.menuName.toUpperCase()}`],
-        [`Tahun Pelajaran: ${schoolYear} • Kurikulum Merdeka • Kelas: ${db.sekolah.kelas || 'Semua'} • Mode: ${isReal ? 'Sinkronisasi Data Riil Database' : 'Blangko Kosong Standar'}`],
-        [],
-        ['NO', ...item.columns],
-        ['(1)', ...item.columns.map((_, i) => `(${i + 2})`)],
-      ];
-
-      effectiveRows.forEach((row, idx) => {
-        aoaData.push([idx + 1, ...row]);
+      const ws = buildStyledExcelSheet({
+        title: `FORMAT ${item.menuName.toUpperCase()}`,
+        subtitle: `${schoolName} • Tahun Pelajaran: ${schoolYear} • Kelas: ${db.sekolah.kelas || 'Semua'}`,
+        headers,
+        rows: dataRows,
+        minTotalRows: 19,
+        extraBlankRows: isReal ? 5 : 0
       });
 
-      const nextStart = effectiveRows.length + 1;
-      const emptyRowsToAdd = isReal ? 5 : 10;
-      for (let i = 0; i < emptyRowsToAdd; i++) {
-        aoaData.push([nextStart + i, ...item.columns.map(() => '')]);
-      }
-
-      const ws = XLSX.utils.aoa_to_sheet(aoaData);
-      ws['!cols'] = ['NO', ...item.columns].map((c) => ({ wch: Math.max(c.length + 4, 15) }));
-      const cleanSheetName = item.menuName.replace(/[:\\/?*\[\]]/g, '').slice(0, 30);
-      XLSX.utils.book_append_sheet(wb, ws, cleanSheetName);
+      appendStyledSheet(wb, ws, item.menuName);
     });
 
     const filePrefix = isReal ? 'semua-template-dan-data-aktif-sd-balil.xlsx' : 'semua-template-blangko-sd-balil.xlsx';
-    XLSX.writeFile(wb, filePrefix);
+    saveStyledWorkbook(wb, filePrefix);
     showSaveNotification(
       `Seluruh ${TEMPLATES.length} template tabel resmi berhasil diunduh dalam file Excel (.xlsx) (${isReal ? 'Data Riil Sekolah Terhubung' : 'Blangko Kosong'})!`
     );
@@ -1368,12 +1308,9 @@ export const TemplateDataSection: React.FC = () => {
    * Generator Khusus: Unduh Template Excel (.xlsx) Resmi untuk Mata Pelajaran Terpilih
    */
   const downloadCustomSubjectExcel = () => {
-    const schoolName = db.sekolah.namaSekolah || 'SD NEGERI BALIL';
     const schoolYear = db.sekolah.tahunPelajaran || '2026/2027';
-    const pemda = db.sekolah.namaPemerintah || 'PEMERINTAH KABUPATEN PEGUNUNGAN BINTANG';
-    const instansi = db.sekolah.namaInstansi || 'DINAS PENDIDIKAN DAN PENGAJARAN';
 
-    const wb = XLSX.utils.book_new();
+    const wb = createStyledWorkbook();
     let title = '';
     let columns: string[] = [];
     let rows: (string | number)[][] = [];
@@ -1462,27 +1399,16 @@ export const TemplateDataSection: React.FC = () => {
       });
     }
 
-    const aoaData: (string | number)[][] = [
-      [pemda],
-      [instansi],
-      [schoolName],
-      [title],
-      [`Mata Pelajaran: ${generatorMapel} • Kelas: ${generatorKelas} • Tahun Pelajaran: ${schoolYear}`],
-      [],
-      ['NO', ...columns],
-      ['(1)', ...columns.map((_, i) => `(${i + 2})`)],
-      ...rows.map((r, idx) => [idx + 1, ...r])
-    ];
+    const ws = buildStyledExcelSheet({
+      title,
+      subtitle: `Mata Pelajaran: ${generatorMapel} • Kelas: ${generatorKelas} • Tahun Pelajaran: ${schoolYear}`,
+      headers: ['NO', ...columns],
+      rows: rows.map((r, idx) => [idx + 1, ...r]),
+      minTotalRows: 19
+    });
 
-    const startIdx = rows.length + 1;
-    for (let i = 0; i < 15; i++) {
-      aoaData.push([startIdx + i, ...columns.map(() => '')]);
-    }
-
-    const ws = XLSX.utils.aoa_to_sheet(aoaData);
-    ws['!cols'] = ['NO', ...columns].map((c) => ({ wch: c.length > 25 ? 45 : Math.max(c.length + 4, 15) }));
-    XLSX.utils.book_append_sheet(wb, ws, generatorMapel.replace(/[^a-zA-Z0-9 ]/g, '').slice(0, 30));
-    XLSX.writeFile(wb, fileName);
+    appendStyledSheet(wb, ws, generatorMapel);
+    saveStyledWorkbook(wb, fileName);
     showSaveNotification(`Template Excel (.xlsx) untuk ${generatorMapel} berhasil diunduh!`);
   };
 

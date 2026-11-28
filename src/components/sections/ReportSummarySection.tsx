@@ -14,7 +14,12 @@ import {
   CalendarDays,
   Stamp
 } from 'lucide-react';
-import * as XLSX from 'xlsx';
+import {
+  buildStyledExcelSheet,
+  createStyledWorkbook,
+  appendStyledSheet,
+  saveStyledWorkbook
+} from '../../utils/excelTableHelper';
 import { useApp } from '../../context/AppContext';
 import { DEFAULT_KKM_SETTINGS } from '../../data/defaultData';
 import { AcademicScore, Student } from '../../types';
@@ -394,19 +399,15 @@ export const ReportSummarySection: React.FC = () => {
   }, [visibleColumns, siswaKelas, currentStudent, db.nilaiAkademik, selectedSemester, db.mataPelajaran]);
 
   const handleExportExcel = () => {
-    const wb = XLSX.utils.book_new();
-    const rows: (string | number)[][] = [
-      [`PERBANDINGAN CAPAIAN PRESTASI SISWA DENGAN DAYA SERAP KELAS ${selectedKelas}`],
-      [`TAHUN PELAJARAN ${db.sekolah.tahunPelajaran || ''}`],
-      [`NAMA : ${currentStudent?.namaSiswa || '-'}`],
-      [`NISN/NIS : ${currentStudent?.nisn || '-'} / ${currentStudent?.nis || '-'}`],
-      [],
-      ['No', 'Mata Pelajaran', 'KKM', 'Capaian Siswa', 'Daya Serap (%)'],
-      ...chartData.map((d, idx) => [idx + 1, d.label, d.kkm, d.capaianSiswa, d.dayaSerap])
-    ];
-    const ws = XLSX.utils.aoa_to_sheet(rows);
-    XLSX.utils.book_append_sheet(wb, ws, 'Grafik Rekap Rapor');
-    XLSX.writeFile(
+    const wb = createStyledWorkbook();
+    const ws = buildStyledExcelSheet({
+      title: `PERBANDINGAN CAPAIAN PRESTASI SISWA DENGAN DAYA SERAP KELAS ${selectedKelas}`,
+      subtitle: `Nama: ${currentStudent?.namaSiswa || '-'} (${currentStudent?.nisn || '-'}) • Tahun Pelajaran: ${db.sekolah.tahunPelajaran || ''}`,
+      headers: ['NO', 'Mata Pelajaran', 'KKM', 'Capaian Siswa', 'Daya Serap (%)'],
+      rows: chartData.map((d, idx) => [idx + 1, d.label, d.kkm, d.capaianSiswa, d.dayaSerap])
+    });
+    appendStyledSheet(wb, ws, 'Grafik Rekap Rapor');
+    saveStyledWorkbook(
       wb,
       `grafik-rekap-rapor-${currentStudent?.namaSiswa || 'kelas-' + selectedKelas}.xlsx`
     );

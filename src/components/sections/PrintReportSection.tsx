@@ -137,6 +137,8 @@ export const PrintReportSection: React.FC<PrintReportSectionProps> = ({ forcedSe
     setPaperWidthPercent,
     printLogoScale,
     setPrintLogoScale,
+    printShowEkskul,
+    setPrintShowEkskul,
     openClearDataModal,
     updateSekolah
   } = useApp();
@@ -568,8 +570,8 @@ export const PrintReportSection: React.FC<PrintReportSectionProps> = ({ forcedSe
             font-weight: ${printTextBold ? '700' : 'normal'};
           }
           table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
-          th, td { border: 1px solid #000; padding: 5px 7px; font-size: 1em; }
-          th { background: #f2f2f2; }
+          th, td { border: 1px solid #000; padding: 5px 7px; font-size: 1em; background: #ffffff; }
+          th { background: #ffffff; }
           .center { text-align: center; }
           .print-page-break {
             page-break-after: always;
@@ -786,6 +788,19 @@ export const PrintReportSection: React.FC<PrintReportSectionProps> = ({ forcedSe
           <div className="ml-auto flex items-center gap-1">
             <button
               type="button"
+              onClick={() => setPrintShowEkskul(!printShowEkskul)}
+              className={`inline-flex items-center gap-1 h-6 px-2 rounded-md border text-[10.5px] font-bold shadow-2xs cursor-pointer transition-colors ${
+                printShowEkskul
+                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300'
+                  : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300'
+              }`}
+              title={printShowEkskul ? 'Sembunyikan tabel Ekstrakurikuler pada Rapor' : 'Tampilkan tabel Ekstrakurikuler pada Rapor'}
+            >
+              {printShowEkskul ? <Eye size={11} /> : <EyeOff size={11} />}
+              <span>{printShowEkskul ? 'Sembunyikan Ekskul' : 'Tampilkan Ekskul'}</span>
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 setIsPreviewMode(true);
                 openReportPreview(currentStudent?.idSiswa);
@@ -987,6 +1002,20 @@ export const PrintReportSection: React.FC<PrintReportSectionProps> = ({ forcedSe
             className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-rose-600 hover:bg-rose-700 text-white shadow-2xs transition-all cursor-pointer"
           >
             <Trash2 size={13} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPrintShowEkskul(!printShowEkskul)}
+            title={printShowEkskul ? 'Sembunyikan tabel Ekstrakurikuler pada Rapor' : 'Tampilkan tabel Ekstrakurikuler pada Rapor'}
+            className={`inline-flex items-center gap-1 h-7 px-2 rounded-lg border text-[10.5px] font-bold transition-all cursor-pointer ${
+              printShowEkskul
+                ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300'
+                : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300'
+            }`}
+          >
+            {printShowEkskul ? <Eye size={12} /> : <EyeOff size={12} />}
+            <span>{printShowEkskul ? 'Sembunyikan Ekskul' : 'Tampilkan Ekskul'}</span>
           </button>
 
           <button
@@ -1760,10 +1789,10 @@ export const PrintReportSection: React.FC<PrintReportSectionProps> = ({ forcedSe
             </div>
           )}
 
-          <div className="bg-slate-200/80 dark:bg-slate-900/50 p-2 sm:p-4 rounded-2xl border border-slate-300/80 print:bg-white print:p-0 print:border-none flex flex-col xl:flex-row items-start justify-center gap-3">
+          <div className="bg-white p-1 sm:p-2 print:bg-white print:p-0 print:border-none print:block flex flex-col xl:flex-row items-start justify-center gap-3">
             <div
               ref={paperStageRef}
-              className="printable-print-zone w-full xl:flex-1 min-w-0 overflow-x-auto space-y-6 print:space-y-0 print:overflow-visible scroll-smooth pb-4 print:pb-0"
+              className="printable-print-zone w-full xl:flex-1 min-w-0 overflow-x-auto space-y-6 print:space-y-0 print:overflow-visible print:block scroll-smooth pb-4 print:pb-0 bg-white"
               style={{ ['--screen-paper-zoom' as string]: effectiveScreenZoom.toFixed(3) }}
             >
             {studentsToPrint.map((student, sIndex) => {
@@ -1810,7 +1839,7 @@ export const PrintReportSection: React.FC<PrintReportSectionProps> = ({ forcedSe
                       </button>
                     </div>
                     <div
-                      className={`report-typography-scope report-paper-sheet bg-white ${sheetOrientationClass} mx-auto shadow-[0_10px_28px_-6px_rgba(15,23,42,0.22)] ring-1 ring-slate-300/90 print:ring-0 print:shadow-none print:border-none print:p-0 print:m-0 print:bg-white print:max-w-none print:w-full text-slate-900 print-page-break ${printMode === 'kaver' ? 'print-last-sheet' : ''} relative`}
+                      className={`report-typography-scope report-paper-sheet bg-white ${sheetOrientationClass} mx-auto shadow-2xs border border-slate-200 print:border-none print:shadow-none print:p-0 print:m-0 print:bg-white print:max-w-none print:w-full text-slate-900 print-page-break ${printMode === 'kaver' ? 'print-last-sheet' : ''} relative`}
                       style={{ fontFamily: reportFontCss, fontSize: printFontSize, lineHeight: printLineHeight }}
                     >
                       <ReportCoverPage sekolah={db.sekolah} student={student} paperSize={paperSize} paperOrientation={paperOrientation} fontFamily={printFontFamily} fontSize={printFontSize} />
@@ -1833,7 +1862,7 @@ export const PrintReportSection: React.FC<PrintReportSectionProps> = ({ forcedSe
                       </span>
                     </div>
                     <div
-                      className={`report-typography-scope report-paper-sheet bg-white ${sheetOrientationClass} mx-auto shadow-[0_10px_28px_-6px_rgba(15,23,42,0.22)] ring-1 ring-slate-300/90 print:ring-0 print:shadow-none print:border-none print:p-0 print:m-0 print:bg-white print:max-w-none print:w-full text-slate-900 print-page-break relative`}
+                      className={`report-typography-scope report-paper-sheet bg-white ${sheetOrientationClass} mx-auto shadow-2xs border border-slate-200 print:border-none print:shadow-none print:p-0 print:m-0 print:bg-white print:max-w-none print:w-full text-slate-900 print-page-break relative`}
                       style={{ fontFamily: reportFontCss, fontSize: printFontSize, lineHeight: printLineHeight }}
                     >
                       <ReportSchoolIdentityPage sekolah={db.sekolah} paperSize={paperSize} paperOrientation={paperOrientation} fontFamily={printFontFamily} fontSize={printFontSize} />
@@ -1856,7 +1885,7 @@ export const PrintReportSection: React.FC<PrintReportSectionProps> = ({ forcedSe
                       </span>
                     </div>
                     <div
-                      className={`report-typography-scope report-paper-sheet bg-white ${sheetOrientationClass} mx-auto shadow-[0_10px_28px_-6px_rgba(15,23,42,0.22)] ring-1 ring-slate-300/90 print:ring-0 print:shadow-none print:border-none print:p-0 print:m-0 print:bg-white print:max-w-none print:w-full text-slate-900 print-page-break ${printMode === 'identitas' ? 'print-last-sheet' : ''} relative`}
+                      className={`report-typography-scope report-paper-sheet bg-white ${sheetOrientationClass} mx-auto shadow-2xs border border-slate-200 print:border-none print:shadow-none print:p-0 print:m-0 print:bg-white print:max-w-none print:w-full text-slate-900 print-page-break ${printMode === 'identitas' ? 'print-last-sheet' : ''} relative`}
                       style={{ fontFamily: reportFontCss, fontSize: printFontSize, lineHeight: printLineHeight }}
                     >
                       <ReportStudentIdentityPage sekolah={db.sekolah} student={student} paperSize={paperSize} paperOrientation={paperOrientation} fontFamily={printFontFamily} fontSize={printFontSize} />
@@ -2005,7 +2034,7 @@ export const PrintReportSection: React.FC<PrintReportSectionProps> = ({ forcedSe
                             </span>
                           </div>
                           <div
-                            className={`report-typography-scope report-paper-sheet bg-white ${sheetOrientationClass} mx-auto shadow-[0_10px_28px_-6px_rgba(15,23,42,0.22)] ring-1 ring-slate-300/90 print:ring-0 print:shadow-none print:border-none print:p-0 print:m-0 print:bg-white print:max-w-none print:w-full text-slate-900 print-page-break relative`}
+                            className={`report-typography-scope report-paper-sheet bg-white ${sheetOrientationClass} mx-auto shadow-2xs border border-slate-200 print:border-none print:shadow-none print:p-0 print:m-0 print:bg-white print:max-w-none print:w-full text-slate-900 print-page-break relative`}
                             style={{ fontFamily: reportFontCss, fontSize: printFontSize, lineHeight: printLineHeight }}
                           >
                             <ReportAcademicHeaderAndScores
@@ -2036,7 +2065,7 @@ export const PrintReportSection: React.FC<PrintReportSectionProps> = ({ forcedSe
                             </span>
                           </div>
                           <div
-                            className={`report-typography-scope report-paper-sheet bg-white ${sheetOrientationClass} mx-auto shadow-[0_10px_28px_-6px_rgba(15,23,42,0.22)] ring-1 ring-slate-300/90 print:ring-0 print:shadow-none print:border-none print:p-0 print:m-0 print:bg-white print:max-w-none print:w-full text-slate-900 print-page-break relative`}
+                            className={`report-typography-scope report-paper-sheet bg-white ${sheetOrientationClass} mx-auto shadow-2xs border border-slate-200 print:border-none print:shadow-none print:p-0 print:m-0 print:bg-white print:max-w-none print:w-full text-slate-900 print-page-break relative`}
                             style={{ fontFamily: reportFontCss, fontSize: printFontSize, lineHeight: printLineHeight }}
                           >
                             <ReportAcademicHeaderAndScores
@@ -2056,23 +2085,42 @@ export const PrintReportSection: React.FC<PrintReportSectionProps> = ({ forcedSe
                       {(printMode === 'akademik' || printMode === 'keduanya') && (
                         <div id={semIdx === 0 ? 'print-hal-5-ttd' : undefined} className="scroll-mt-20">
                           <div
-                            className="no-print mx-auto mb-1.5 flex items-center justify-between text-[10.5px] font-bold text-slate-700 px-1"
+                            className="no-print mx-auto mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-bold text-slate-700 px-1"
                             style={{ maxWidth: displayedPaperWidthPx > 0 ? displayedPaperWidthPx : undefined }}
                           >
                             <span className="inline-flex items-center gap-1.5">
                               <span className="px-2 py-0.5 rounded bg-slate-800 text-white">
                                 Halaman {printMode === 'akademik' ? (hasPart2 ? 3 : 2) : (hasPart2 ? 6 : 5)}
                               </span>
-                              <span>Ekstrakurikuler, Ketidakhadiran &amp; Pengesahan</span>
+                              <span>
+                                {printShowEkskul
+                                  ? 'Ekstrakurikuler, Ketidakhadiran & Pengesahan'
+                                  : 'Ketidakhadiran & Pengesahan (Ekskul Disembunyikan)'}
+                              </span>
                             </span>
+                            <button
+                              type="button"
+                              onClick={() => setPrintShowEkskul(!printShowEkskul)}
+                              className={`inline-flex items-center gap-1 h-6 px-2 rounded-md border text-[10.5px] font-bold cursor-pointer transition-colors ${
+                                printShowEkskul
+                                  ? 'bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-700 border-slate-300'
+                                  : 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600 shadow-2xs'
+                              }`}
+                              title={printShowEkskul ? 'Sembunyikan tabel Ekstrakurikuler' : 'Tampilkan kembali tabel Ekstrakurikuler'}
+                            >
+                              {printShowEkskul ? <EyeOff size={11} /> : <Eye size={11} />}
+                              <span>{printShowEkskul ? 'Sembunyikan Ekstrakurikuler' : 'Tampilkan Ekstrakurikuler'}</span>
+                            </button>
                           </div>
                           <div
-                            className={`report-typography-scope report-paper-sheet bg-white ${sheetOrientationClass} mx-auto shadow-[0_10px_28px_-6px_rgba(15,23,42,0.22)] ring-1 ring-slate-300/90 print:ring-0 print:shadow-none print:border-none print:p-0 print:m-0 print:bg-white print:max-w-none print:w-full text-slate-900 print-page-break ${printMode === 'akademik' && semIdx === semestersToRender.length - 1 ? 'print-last-sheet' : ''} flex flex-col justify-between relative`}
+                            className={`report-typography-scope report-paper-sheet bg-white ${sheetOrientationClass} mx-auto shadow-2xs border border-slate-200 print:border-none print:shadow-none print:p-0 print:m-0 print:bg-white print:max-w-none print:w-full text-slate-900 print-page-break ${printMode === 'akademik' && semIdx === semestersToRender.length - 1 ? 'print-last-sheet' : ''} flex flex-col justify-between relative`}
                             style={{ fontFamily: reportFontCss, fontSize: printFontSize, lineHeight: printLineHeight }}
                           >
                             <div>
                               {/* EKSTRAKURIKULER (5 BARIS) */}
-                              <ReportExtracurricularTable studentEkskul={studentEkskul} minRows={5} />
+                              {printShowEkskul && (
+                                <ReportExtracurricularTable studentEkskul={studentEkskul} minRows={5} />
+                              )}
 
                               {/* KETIDAKHADIRAN, KEPUTUSAN (SEMESTER 2), CATATAN WALI & TTD */}
                               <ReportBottomSection
@@ -2107,7 +2155,7 @@ export const PrintReportSection: React.FC<PrintReportSectionProps> = ({ forcedSe
                             </span>
                           </div>
                           <div
-                            className={`report-typography-scope report-paper-sheet bg-white ${sheetOrientationClass} mx-auto shadow-[0_10px_28px_-6px_rgba(15,23,42,0.22)] ring-1 ring-slate-300/90 print:ring-0 print:shadow-none print:border-none print:p-0 print:m-0 print:bg-white print:max-w-none print:w-full text-slate-900 print-page-break ${semIdx === semestersToRender.length - 1 ? 'print-last-sheet' : ''}`}
+                            className={`report-typography-scope report-paper-sheet bg-white ${sheetOrientationClass} mx-auto shadow-2xs border border-slate-200 print:border-none print:shadow-none print:p-0 print:m-0 print:bg-white print:max-w-none print:w-full text-slate-900 print-page-break ${semIdx === semestersToRender.length - 1 ? 'print-last-sheet' : ''}`}
                             style={{ fontFamily: reportFontCss, fontSize: printFontSize, lineHeight: printLineHeight }}
                           >
                             {/* KOP RAPOR PTS RESMI */}
@@ -2262,50 +2310,50 @@ export const PrintReportSection: React.FC<PrintReportSectionProps> = ({ forcedSe
                               const avgPtsNilai = scoredPtsCount > 0 ? (totalPtsNilai / scoredPtsCount).toFixed(2) : '0';
 
                               return (
-                                <table className="w-full text-[11px] border-collapse border border-slate-900">
+                                <table className="w-full text-[11px] border-collapse border border-slate-900 bg-white">
                                   <thead>
-                                    <tr className="bg-slate-100 text-slate-900">
+                                    <tr className="bg-white text-slate-900">
                                       <th className="border border-slate-900 py-2 px-2 text-center w-[2.8em]">No</th>
                                       <th className="border border-slate-900 py-2 px-3 text-left min-w-[9em] w-[20%]">Mata Pelajaran</th>
                                       <th className="border border-slate-900 py-2 px-2 text-center w-[3.8em]">KKM</th>
                                       <th className="border border-slate-900 py-2 px-2 text-center w-[4.8em]">Formatif</th>
                                       <th className="border border-slate-900 py-2 px-2 text-center w-[4.5em]">PTS</th>
-                                      <th className="border border-slate-900 py-2 px-2 text-center w-[4.8em] bg-slate-200 font-bold">Nilai Akhir</th>
+                                      <th className="border border-slate-900 py-2 px-2 text-center w-[4.8em] bg-white font-bold">Nilai Akhir</th>
                                       <th className="border border-slate-900 py-2 px-2 text-center w-[7em]">Capaian Kompetensi</th>
                                       <th className="border border-slate-900 py-2 px-3 text-left">Deskripsi Capaian Pembelajaran</th>
                                     </tr>
                                   </thead>
                                   <tbody>
                                     {ptsRows.map((row, mIdx) => (
-                                      <tr key={row.mapel.kode || row.mapel.mataPelajaran} className="hover:bg-slate-50/50">
+                                      <tr key={row.mapel.kode || row.mapel.mataPelajaran} className="bg-white">
                                         <td className="border border-slate-900 py-2 px-2 text-center font-bold text-slate-600">{mIdx + 1}</td>
                                         <td className="border border-slate-900 py-2 px-3 font-semibold text-slate-900">{row.mapel.mataPelajaran}</td>
                                         <td className="border border-slate-900 py-2 px-2 text-center font-mono font-bold">{row.kkm}</td>
                                         <td className="border border-slate-900 py-2 px-2 text-center font-mono">{row.formatif ?? '-'}</td>
                                         <td className="border border-slate-900 py-2 px-2 text-center font-mono">{row.ptsScore ?? '-'}</td>
-                                        <td className="border border-slate-900 py-2 px-2 text-center font-bold font-mono bg-slate-100">{row.nilaiAkhir > 0 ? row.nilaiAkhir : '-'}</td>
+                                        <td className="border border-slate-900 py-2 px-2 text-center font-bold font-mono bg-white">{row.nilaiAkhir > 0 ? row.nilaiAkhir : '-'}</td>
                                         <td className="border border-slate-900 py-2 px-2 text-center font-bold text-slate-800">{row.capaianKompetensi}</td>
                                         <td className="border border-slate-900 py-2 px-3 text-slate-800 leading-snug">{row.deskripsi}</td>
                                       </tr>
                                     ))}
                                   </tbody>
                                   <tfoot>
-                                    <tr className="bg-slate-100 text-slate-950 font-bold border-t-2 border-slate-900">
+                                    <tr className="bg-white text-slate-950 font-bold border-t-2 border-slate-900">
                                       <td colSpan={5} className="border border-slate-900 py-2 px-3 text-right uppercase tracking-wider font-bold">
                                         JUMLAH NILAI
                                       </td>
-                                      <td className="border border-slate-900 py-2 px-2 text-center font-mono text-sm font-black bg-slate-200">
+                                      <td className="border border-slate-900 py-2 px-2 text-center font-mono text-sm font-black bg-white">
                                         {totalPtsNilai}
                                       </td>
                                       <td colSpan={2} className="border border-slate-900 py-2 px-3 text-slate-600 text-[10px]">
                                         Total akumulasi capaian nilai tengah semester seluruh mata pelajaran
                                       </td>
                                     </tr>
-                                    <tr className="bg-slate-100 text-slate-950 font-bold border-t border-slate-900">
+                                    <tr className="bg-white text-slate-950 font-bold border-t border-slate-900">
                                       <td colSpan={5} className="border border-slate-900 py-2 px-3 text-right uppercase tracking-wider font-bold">
                                         RATA-RATA NILAI
                                       </td>
-                                      <td className="border border-slate-900 py-2 px-2 text-center font-mono text-sm font-black bg-amber-100 text-amber-950">
+                                      <td className="border border-slate-900 py-2 px-2 text-center font-mono text-sm font-black bg-white text-slate-950">
                                         {avgPtsNilai}
                                       </td>
                                       <td colSpan={2} className="border border-slate-900 py-2 px-3 text-slate-600 text-[10px]">
@@ -2353,7 +2401,7 @@ export const PrintReportSection: React.FC<PrintReportSectionProps> = ({ forcedSe
                             </span>
                           </div>
                           <div
-                            className={`report-typography-scope report-paper-sheet bg-white ${sheetOrientationClass} mx-auto shadow-[0_10px_28px_-6px_rgba(15,23,42,0.22)] ring-1 ring-slate-300/90 print:ring-0 print:shadow-none print:border-none print:p-0 print:m-0 print:bg-white print:max-w-none print:w-full text-slate-900 print-page-break ${semIdx === semestersToRender.length - 1 ? 'print-last-sheet' : ''}`}
+                            className={`report-typography-scope report-paper-sheet bg-white ${sheetOrientationClass} mx-auto shadow-2xs border border-slate-200 print:border-none print:shadow-none print:p-0 print:m-0 print:bg-white print:max-w-none print:w-full text-slate-900 print-page-break ${semIdx === semestersToRender.length - 1 ? 'print-last-sheet' : ''}`}
                             style={{ fontFamily: reportFontCss, fontSize: printFontSize, lineHeight: printLineHeight }}
                           >
                             <div className="print-kop-header pb-4 border-b-2 border-slate-900 mb-6 flex items-center justify-between gap-4">
@@ -2460,16 +2508,16 @@ export const PrintReportSection: React.FC<PrintReportSectionProps> = ({ forcedSe
 
                             return (
                               <div key={pr.idProjek} className="mb-6">
-                                <div className="bg-slate-100 p-2.5 border border-slate-900 border-b-0">
-                                  <span className="text-[10px] font-bold text-emerald-800 uppercase block">
+                                <div className="bg-white p-2.5 border border-slate-900 border-b-0">
+                                  <span className="text-[10px] font-bold text-slate-900 uppercase block">
                                     Projek {pIdx + 1} • {pr.tema}
                                   </span>
                                   <h4 className="text-xs font-bold text-slate-900">{pr.namaProjek}</h4>
                                 </div>
 
-                                <table className="w-full text-[11px] border-collapse border border-slate-900">
+                                <table className="w-full text-[11px] border-collapse border border-slate-900 bg-white">
                                   <thead>
-                                    <tr className="bg-slate-50 text-slate-900">
+                                    <tr className="bg-white text-slate-900">
                                       <th
                                         rowSpan={2}
                                         className="border border-slate-900 py-1.5 px-2 text-center w-8"
@@ -2495,7 +2543,7 @@ export const PrintReportSection: React.FC<PrintReportSectionProps> = ({ forcedSe
                                         Catatan Perkembangan
                                       </th>
                                     </tr>
-                                    <tr className="bg-slate-50 text-slate-900 text-[10px]">
+                                    <tr className="bg-white text-slate-900 text-[10px]">
                                       <th className="border border-slate-900 py-1 px-1 text-center w-10">BB</th>
                                       <th className="border border-slate-900 py-1 px-1 text-center w-10">MB</th>
                                       <th className="border border-slate-900 py-1 px-1 text-center w-10">BSH</th>

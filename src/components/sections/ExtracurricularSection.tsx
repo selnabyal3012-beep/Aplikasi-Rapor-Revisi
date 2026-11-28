@@ -9,7 +9,12 @@ import {
   Sparkles,
   X
 } from 'lucide-react';
-import * as XLSX from 'xlsx';
+import {
+  buildStyledExcelSheet,
+  createStyledWorkbook,
+  appendStyledSheet,
+  saveStyledWorkbook
+} from '../../utils/excelTableHelper';
 import { useApp } from '../../context/AppContext';
 import { Extracurricular, Student } from '../../types';
 import { StudentFilterSelect } from '../common/StudentFilterSelect';
@@ -253,15 +258,11 @@ export const ExtracurricularSection: React.FC = () => {
   };
 
   const handleExportExcel = () => {
-    const wb = XLSX.utils.book_new();
-    const data: (string | number)[][] = [
-      [db.sekolah.namaPemerintah || 'PEMERINTAH KABUPATEN PEGUNUNGAN BINTANG'],
-      [db.sekolah.namaInstansi || 'DINAS PENDIDIKAN DAN PENGAJARAN'],
-      [db.sekolah.namaSekolah || 'SD NEGERI BALIL'],
-      ['DATA KEGIATAN EKSTRAKURIKULER'],
-      [`Kelas: ${selectedKelas} • Semester: ${selectedSemester} • Tahun Ajaran: ${db.sekolah.tahunPelajaran}`],
-      [],
-      [
+    const wb = createStyledWorkbook();
+    const ws = buildStyledExcelSheet({
+      title: 'DATA KEGIATAN EKSTRAKURIKULER',
+      subtitle: `${db.sekolah.namaSekolah || 'SD NEGERI BALIL'} • Kelas: ${selectedKelas} • Semester: ${selectedSemester} • Tahun Pelajaran: ${db.sekolah.tahunPelajaran}`,
+      headers: [
         'NO',
         'NAMA SISWA',
         'EKSTRAKURIKULER WAJIB',
@@ -275,7 +276,7 @@ export const ExtracurricularSection: React.FC = () => {
         'EKSTRAKURIKULER PILIHAN 4',
         'DESKRIPSI PILIHAN 4'
       ],
-      ...siswaKelas.map((s, idx) => {
+      rows: siswaKelas.map((s, idx) => {
         const slots = studentSlotsMap.get(s.idSiswa) || {};
         return [
           idx + 1,
@@ -292,24 +293,9 @@ export const ExtracurricularSection: React.FC = () => {
           slots[5]?.keterangan || ''
         ];
       })
-    ];
-    const ws = XLSX.utils.aoa_to_sheet(data);
-    ws['!cols'] = [
-      { wch: 5 },
-      { wch: 28 },
-      { wch: 22 },
-      { wch: 32 },
-      { wch: 20 },
-      { wch: 30 },
-      { wch: 20 },
-      { wch: 30 },
-      { wch: 20 },
-      { wch: 30 },
-      { wch: 20 },
-      { wch: 30 }
-    ];
-    XLSX.utils.book_append_sheet(wb, ws, 'Ekstrakurikuler');
-    XLSX.writeFile(wb, `ekstrakurikuler-kelas-${selectedKelas}-${selectedSemester}.xlsx`);
+    });
+    appendStyledSheet(wb, ws, 'Ekstrakurikuler');
+    saveStyledWorkbook(wb, `ekstrakurikuler-kelas-${selectedKelas}-${selectedSemester}.xlsx`);
     showSaveNotification('Data Ekstrakurikuler berhasil diekspor ke Excel (.xlsx)!');
   };
 

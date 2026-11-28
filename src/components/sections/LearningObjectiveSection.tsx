@@ -29,10 +29,19 @@ import { useSaveFeedback } from '../../hooks/useSaveFeedback';
 import {
   resolveTpSlots,
   getMatchedTpsForSubjectAndStudent,
+  isAgamaSubjectName,
+  normalizeAgamaKey,
+  getLingkupMateriScopeKey,
+  resolveLingkupMateriTitles,
   LM_COLUMN_KEYS,
   TP_COLUMN_KEYS
 } from '../../utils/tpDescriptionHelper';
-import * as XLSX from 'xlsx';
+import {
+  buildStyledExcelSheet,
+  createStyledWorkbook,
+  appendStyledSheet,
+  saveStyledWorkbook
+} from '../../utils/excelTableHelper';
 import { parseAndImportTemplate } from '../../utils/templateImporter';
 
 export const ENUM_6_AGAMA = [
@@ -109,6 +118,15 @@ const STANDARD_SAMPLE_TPS: Record<string, string[]> = {
     'Siswa mampu mengenal kosakata dasar bahasa suku setempat serta memahami cerita rakyat dan budaya daerah.',
     'Siswa mampu mengapresiasi kearifan budaya pembuatan noken, seni tradisional, dan nilai luhur leluhur setempat.'
   ]
+};
+
+const STANDARD_AGAMA_LMS: Record<string, string[]> = {
+  Islam: ['Al-Qur\'an & Asmaul Husna', 'Thaharah & Salat', 'Akhlak Terpuji', 'Kisah Teladan Nabi'],
+  Kristen: ['Allah Pencipta', 'Kasih & Pengampunan', 'Keteladanan Yesus', 'Hidup Rukun & Bersyukur'],
+  Katolik: ['Kitab Suci & Tradisi', 'Pribadi Yesus Kristus', 'Sakramen & Doa', 'Hidup Menggereja'],
+  Hindu: ['Sang Hyang Widhi', 'Tri Kaya Parisudha', 'Catur Asrama & Tri Hita Karana', 'Doa Dainika Upasana'],
+  Buddha: ['Riwayat Siddharta', 'Empat Kesunyataan Mulia', 'Delapan Jalan Utama', 'Sila & Cinta Kasih'],
+  Khonghucu: ['Ajaran Xiao (Bakti)', 'Lima Kebajikan (Wu Chang)', 'Sikap Zhong & Shu', 'Hormat kepada Tian']
 };
 
 const STANDARD_SAMPLE_LMS: Record<string, string[]> = {
@@ -292,9 +310,15 @@ export const LearningObjectiveSection: React.FC = () => {
       .replace(/[^a-zA-Z0-9]/g, '')
       .slice(0, 14) || 'MAPEL';
 
-  // Inline Spreadsheet cell update: Lingkup Materi (LM 1..8)
+  // Inline Spreadsheet cell update: Lingkup Materi (LM 1..8) - terpisah per Agama untuk Mapel Agama
+  const getLmScopeForMapel = (mapelName: string, overrideAgama?: string) => {
+    const isAgama = isAgamaSubjectName(mapelName);
+    const agamaKey = isAgama ? normalizeAgamaKey(overrideAgama ?? selectedAgamaFilter) : undefined;
+    return getLingkupMateriScopeKey(selectedKelas, mapelName, agamaKey);
+  };
+
   const commitLmCell = (mapelName: string, lmKey: string, val: string) => {
-    const scopeKey = `${selectedKelas}::${mapelName}`;
+    const scopeKey = getLmScopeForMapel(mapelName);
     const existing = { ...(db.lingkupMateriTitles?.[scopeKey] || {}) };
     if (val.trim()) {
       existing[lmKey] = val;
@@ -305,7 +329,8 @@ export const LearningObjectiveSection: React.FC = () => {
   };
 
   const handleLmChange = (mapelName: string, lmKey: string, val: string) => {
-    const draftKey = `${selectedKelas}::${mapelName}::${lmKey}`;
+    const scopeKey = getLmScopeForMapel(mapelName);
+    const draftKey = `${scopeKey}::${lmKey}`;
     setLmDrafts((prev) => ({ ...prev, [draftKey]: val }));
     const timerKey = `lm::${draftKey}`;
     if (debounceTimersRef.current[timerKey]) {
@@ -317,7 +342,8 @@ export const LearningObjectiveSection: React.FC = () => {
   };
 
   const handleLmBlur = (mapelName: string, lmKey: string) => {
-    const draftKey = `${selectedKelas}::${mapelName}::${lmKey}`;
+    const scopeKey = getLmScopeForMapel(mapelName);
+    const draftKey = `${scopeKey}::${lmKey}`;
     const timerKey = `lm::${draftKey}`;
     if (debounceTimersRef.current[timerKey]) {
       window.clearTimeout(debounceTimersRef.current[timerKey]);
@@ -334,8 +360,8 @@ export const LearningObjectiveSection: React.FC = () => {
     val: string,
     existingTp?: LearningObjective
   ) => {
-    const isAgamaSubject = mapelName.toLowerCase().includes('agama');
-    const targetAgama = isAgamaSubject ? selectedAgamaFilter || 'Semua' : 'Semua';
+    const isAgamaSubject = isAgamaSubjectName(mapelName);
+    const targetAgama = isAgamaSubject ? normalizeAgamaKey(selectedAgamaFilter) : 'Semua';
     const kodeTp = `TP ${slotIdx + 1}`;
     const targetId =
       existingTp?.id ||
@@ -348,7 +374,7 @@ export const LearningObjectiveSection: React.FC = () => {
         mataPelajaran: mapelName,
         fase: selectedFase,
         kelas: selectedKelas,
-        agama: existingTp?.agama || targetAgama,
+        agama: isAgamaSubject ? targetAgama : existingTp?.agama || 'Semua',
         tujuanPembelajaran: val
       },
       true
@@ -393,8 +419,8 @@ export const LearningObjectiveSection: React.FC = () => {
 
   // Seed sample TPs + LMs for a specific subject into TP 1..2 & LM 1..4
   const handleSeedSamplesForMapel = (mapelName: string) => {
-    const isAgamaSubject = mapelName.toLowerCase().includes('agama');
-    const targetAgama = isAgamaSubject ? selectedAgamaFilter || 'Semua' : 'Semua';
+    const isAgamaSubject = isAgamaSubjectName(mapelName);
+    const targetAgama = isAgamaSubject ? normalizeAgamaKey(selectedAgamaFilter) : 'Semua';
     const samples =
       (isAgamaSubject && targetAgama !== 'Semua' ? STANDARD_AGAMA_TPS[targetAgama] : null) ||
       STANDARD_SAMPLE_TPS[mapelName] || [
@@ -413,9 +439,11 @@ export const LearningObjectiveSection: React.FC = () => {
     }));
     bulkSaveTujuanPembelajaran(toSave);
 
-    const lmSamples = STANDARD_SAMPLE_LMS[mapelName];
+    const lmSamples =
+      (isAgamaSubject && targetAgama !== 'Semua' ? STANDARD_AGAMA_LMS[targetAgama] : null) ||
+      STANDARD_SAMPLE_LMS[mapelName];
     if (lmSamples) {
-      const scopeKey = `${selectedKelas}::${mapelName}`;
+      const scopeKey = getLmScopeForMapel(mapelName, targetAgama);
       const existingLm = { ...(db.lingkupMateriTitles?.[scopeKey] || {}) };
       lmSamples.forEach((name, idx) => {
         const k = `lm${idx + 1}`;
@@ -424,13 +452,17 @@ export const LearningObjectiveSection: React.FC = () => {
       saveLingkupMateriTitles(scopeKey, existingLm, true);
     }
 
-    showNotice(`Berhasil mengisi contoh TP & Lingkup Materi untuk ${mapelName}.`);
+    showNotice(
+      isAgamaSubject && targetAgama !== 'Semua'
+        ? `Berhasil mengisi contoh LM & TP khusus Pendidikan Agama ${targetAgama}.`
+        : `Berhasil mengisi contoh TP & Lingkup Materi untuk ${mapelName}.`
+    );
   };
 
-  // Seed TP untuk 6 Agama Resmi di Indonesia
+  // Seed TP & LM untuk 6 Agama Resmi di Indonesia (masing-masing terpisah)
   const handleSeed6Agama = () => {
     const mapelAgama =
-      db.mataPelajaran.find((m) => m.mataPelajaran.toLowerCase().includes('agama'))?.mataPelajaran ||
+      db.mataPelajaran.find((m) => isAgamaSubjectName(m.mataPelajaran))?.mataPelajaran ||
       'Pendidikan Agama dan Budi Pekerti';
     const toSave: LearningObjective[] = [];
     Object.entries(STANDARD_AGAMA_TPS).forEach(([agamaKey, tps]) => {
@@ -445,17 +477,29 @@ export const LearningObjectiveSection: React.FC = () => {
           tujuanPembelajaran: text
         });
       });
+
+      const agamaLms = STANDARD_AGAMA_LMS[agamaKey];
+      if (agamaLms) {
+        const scopeKey = getLingkupMateriScopeKey(selectedKelas, mapelAgama, agamaKey);
+        const existingLm = { ...(db.lingkupMateriTitles?.[scopeKey] || {}) };
+        agamaLms.forEach((name, idx) => {
+          const k = `lm${idx + 1}`;
+          if (!existingLm[k]) existingLm[k] = name;
+        });
+        saveLingkupMateriTitles(scopeKey, existingLm, true);
+      }
     });
 
     bulkSaveTujuanPembelajaran(toSave);
     setSelectedTpMapel(mapelAgama);
-    showNotice(`Berhasil memuat ${toSave.length} TP 6 Agama resmi & menghubungkan ke rapor!`);
+    showNotice(`Berhasil memuat ${toSave.length} TP & LM terpisah untuk 6 Agama resmi!`);
   };
 
-  // Seed sample TPs & LMs for all empty subjects in current class
+  // Seed sample TPs & LMs for all empty non-Agama subjects (Agama uses 6 Agama separation)
   const handleSeedAllSubjects = () => {
     const toSave: LearningObjective[] = [];
     db.mataPelajaran.forEach((m) => {
+      if (isAgamaSubjectName(m.mataPelajaran)) return;
       const existing = db.tujuanPembelajaran.filter(
         (tp) => tp.kelas === selectedKelas && tp.mataPelajaran === m.mataPelajaran
       );
@@ -478,7 +522,7 @@ export const LearningObjectiveSection: React.FC = () => {
       }
       const lmSamples = STANDARD_SAMPLE_LMS[m.mataPelajaran];
       if (lmSamples) {
-        const scopeKey = `${selectedKelas}::${m.mataPelajaran}`;
+        const scopeKey = getLingkupMateriScopeKey(selectedKelas, m.mataPelajaran);
         const existingLm = { ...(db.lingkupMateriTitles?.[scopeKey] || {}) };
         let changed = false;
         lmSamples.forEach((name, idx) => {
@@ -509,21 +553,12 @@ export const LearningObjectiveSection: React.FC = () => {
       return matchesKelas && matchesMapel;
     });
 
-    const wb = XLSX.utils.book_new();
-    const data: (string | number)[][] = [
-      [db.sekolah.namaPemerintah || 'PEMERINTAH KABUPATEN PEGUNUNGAN BINTANG'],
-      [db.sekolah.namaInstansi || 'DINAS PENDIDIKAN DAN PENGAJARAN'],
-      [db.sekolah.namaSekolah || 'SD NEGERI BALIL'],
-      ['LINGKUP MATERI DAN TUJUAN PEMBELAJARAN (TP) KURIKULUM MERDEKA'],
-      [
-        `Kelas: ${selectedKelas} • Fase: ${selectedFase} • Mata Pelajaran: ${
-          mapelFilter === 'SEMUA' ? 'Semua Mata Pelajaran' : mapelFilter
-        }`
-      ],
-      [],
-      ['NO', 'KODE TP', 'MATA PELAJARAN', 'AGAMA', 'FASE', 'KELAS', 'RUMUSAN TUJUAN PEMBELAJARAN (TP)'],
-      ['(1)', '(2)', '(3)', '(4)', '(5)', '(6)', '(7)'],
-      ...listToExport.map((tp, idx) => [
+    const wb = createStyledWorkbook();
+    const ws = buildStyledExcelSheet({
+      title: `FORMAT TUJUAN PEMBELAJARAN (TP): ${(mapelFilter === 'SEMUA' ? 'SEMUA MATA PELAJARAN' : mapelFilter).toUpperCase()}`,
+      subtitle: `Mata Pelajaran: ${mapelFilter === 'SEMUA' ? 'Semua Mata Pelajaran' : mapelFilter} • Kelas: ${selectedKelas} • Fase: ${selectedFase} • Tahun Pelajaran: ${db.sekolah.tahunPelajaran}`,
+      headers: ['NO', 'Kode TP', 'Mata Pelajaran', 'Agama', 'Fase', 'Kelas', 'Rumusan Tujuan Pembelajaran (TP)'],
+      rows: listToExport.map((tp, idx) => [
         idx + 1,
         tp.kodeTp,
         tp.mataPelajaran,
@@ -532,21 +567,10 @@ export const LearningObjectiveSection: React.FC = () => {
         tp.kelas,
         tp.tujuanPembelajaran
       ])
-    ];
+    });
 
-    const ws = XLSX.utils.aoa_to_sheet(data);
-    ws['!cols'] = [
-      { wch: 6 },
-      { wch: 12 },
-      { wch: 34 },
-      { wch: 14 },
-      { wch: 8 },
-      { wch: 10 },
-      { wch: 65 }
-    ];
-
-    const sheetTitle = mapelFilter === 'SEMUA' ? 'Semua TP' : mapelFilter.slice(0, 30);
-    XLSX.utils.book_append_sheet(wb, ws, sheetTitle);
+    const sheetTitle = mapelFilter === 'SEMUA' ? 'Semua TP' : mapelFilter;
+    appendStyledSheet(wb, ws, sheetTitle);
 
     const filenameMapel =
       mapelFilter === 'SEMUA'
@@ -555,7 +579,7 @@ export const LearningObjectiveSection: React.FC = () => {
             .toLowerCase()
             .replace(/[^a-z0-9]/g, '-')
             .slice(0, 25);
-    XLSX.writeFile(wb, `tp-${filenameMapel}-kelas-${selectedKelas}.xlsx`);
+    saveStyledWorkbook(wb, `tp-${filenameMapel}-kelas-${selectedKelas}.xlsx`);
     showNotice(`File Excel TP (${mapelFilter}) berhasil diunduh.`);
   };
 
@@ -578,19 +602,16 @@ export const LearningObjectiveSection: React.FC = () => {
         : selectedTpMapel !== 'SEMUA'
         ? selectedTpMapel
         : 'Semua Mata Pelajaran';
-    const schoolName = db.sekolah.namaSekolah || 'SD NEGERI BALIL';
     const schoolYear = db.sekolah.tahunPelajaran || '2026/2027';
-    const pemda = db.sekolah.namaPemerintah || 'PEMERINTAH KABUPATEN PEGUNUNGAN BINTANG';
-    const instansi = db.sekolah.namaInstansi || 'DINAS PENDIDIKAN DAN PENGAJARAN';
 
-    const wb = XLSX.utils.book_new();
+    const wb = createStyledWorkbook();
     const columns = [
       'Kode TP',
       'Mata Pelajaran',
       'Fase',
       'Kelas',
       'Rumusan Tujuan Pembelajaran (TP)',
-      'Indikator Capaian / Lingkup Materi'
+      'Indikator Capaian / Materi Pokok'
     ];
 
     const currentTps = db.tujuanPembelajaran.filter((t) => {
@@ -608,7 +629,7 @@ export const LearningObjectiveSection: React.FC = () => {
           t.fase,
           t.kelas,
           t.tujuanPembelajaran,
-          'Lingkup Materi'
+          'Materi Inti Semester'
         ]);
       });
     } else {
@@ -619,7 +640,7 @@ export const LearningObjectiveSection: React.FC = () => {
           selectedFase,
           selectedKelas,
           `Peserta didik mampu memahami konsep inti ${mapel}.`,
-          'Lingkup Materi 1'
+          'Materi Inti Semester'
         ],
         [
           'TP 2',
@@ -627,40 +648,22 @@ export const LearningObjectiveSection: React.FC = () => {
           selectedFase,
           selectedKelas,
           `Peserta didik mampu mempraktikkan keterampilan dasar pada ${mapel}.`,
-          'Lingkup Materi 2'
+          'Materi Inti Semester'
         ]
       );
     }
 
-    const aoaData: (string | number)[][] = [
-      [pemda],
-      [instansi],
-      [schoolName],
-      [`FORMAT RESMI TUJUAN PEMBELAJARAN (TP): ${mapel.toUpperCase()}`],
-      [`Kelas: ${selectedKelas} • Fase: ${selectedFase} • Tahun Pelajaran: ${schoolYear}`],
-      [],
-      ['NO', ...columns],
-      ['(1)', ...columns.map((_, i) => `(${i + 2})`)],
-      ...sampleRows.map((r, i) => [i + 1, ...r])
-    ];
+    const ws = buildStyledExcelSheet({
+      title: `FORMAT TUJUAN PEMBELAJARAN (TP): ${mapel.toUpperCase()}`,
+      subtitle: `Mata Pelajaran: ${mapel} • Kelas: ${selectedKelas} • Tahun Pelajaran: ${schoolYear}`,
+      headers: ['NO', ...columns],
+      rows: sampleRows.map((r, i) => [i + 1, ...r]),
+      minTotalRows: 19
+    });
 
-    for (let i = 0; i < 12; i++) {
-      aoaData.push([sampleRows.length + 1 + i, ...columns.map(() => '')]);
-    }
-
-    const ws = XLSX.utils.aoa_to_sheet(aoaData);
-    ws['!cols'] = [
-      { wch: 6 },
-      { wch: 12 },
-      { wch: 32 },
-      { wch: 10 },
-      { wch: 10 },
-      { wch: 55 },
-      { wch: 30 }
-    ];
-    XLSX.utils.book_append_sheet(wb, ws, 'Template TP');
+    appendStyledSheet(wb, ws, 'Template TP');
     const safeName = mapel.toLowerCase().replace(/[^a-z0-9]/g, '-');
-    XLSX.writeFile(wb, `template-tp-${safeName}-kelas-${selectedKelas}.xlsx`);
+    saveStyledWorkbook(wb, `template-tp-${safeName}-kelas-${selectedKelas}.xlsx`);
     showNotice(`Template TP ${mapel} (.xlsx) berhasil diunduh!`);
   };
 
@@ -1015,25 +1018,37 @@ export const LearningObjectiveSection: React.FC = () => {
               <div className="p-3 overflow-x-auto flex-1">
                 <div className="flex items-start gap-4 w-max pb-2">
                   {db.mataPelajaran.map((mapel) => {
-                    const isAgamaSubject = mapel.mataPelajaran.toLowerCase().includes('agama');
+                    const isAgamaSubject = isAgamaSubjectName(mapel.mataPelajaran);
+                    const effectiveAgamaKey = isAgamaSubject
+                      ? normalizeAgamaKey(selectedAgamaFilter)
+                      : 'Semua';
                     const displaySubjectName =
-                      isAgamaSubject && selectedAgamaFilter !== 'Semua'
-                        ? `Pendidikan Agama ${selectedAgamaFilter} dan Budi Pekerti`
+                      isAgamaSubject && effectiveAgamaKey !== 'Semua'
+                        ? `Pendidikan Agama ${effectiveAgamaKey} dan Budi Pekerti`
                         : mapel.mataPelajaran;
 
                     const matchedTps = getMatchedTpsForSubjectAndStudent(
                       mapel.mataPelajaran,
                       selectedKelas,
                       db.tujuanPembelajaran,
-                      isAgamaSubject ? selectedAgamaFilter : undefined
+                      isAgamaSubject ? effectiveAgamaKey : undefined,
+                      true
                     );
                     const slots = resolveTpSlots(matchedTps);
-                    const lmScopeKey = `${selectedKelas}::${mapel.mataPelajaran}`;
-                    const lmTitles = db.lingkupMateriTitles?.[lmScopeKey] || {};
+                    const lmScopeKey = getLingkupMateriScopeKey(
+                      selectedKelas,
+                      mapel.mataPelajaran,
+                      isAgamaSubject ? effectiveAgamaKey : undefined
+                    );
+                    const lmTitles = resolveLingkupMateriTitles(
+                      db.lingkupMateriTitles,
+                      selectedKelas,
+                      mapel.mataPelajaran,
+                      isAgamaSubject ? effectiveAgamaKey : undefined
+                    );
                     const blockId = `sheet-mapel-${mapel.mataPelajaran
                       .replace(/\s+/g, '-')
                       .replace(/[^a-zA-Z0-9-]/g, '')}`;
-                    const effectiveAgamaKey = isAgamaSubject ? selectedAgamaFilter || 'Semua' : 'Semua';
 
                     return (
                       <div
@@ -1042,8 +1057,18 @@ export const LearningObjectiveSection: React.FC = () => {
                         className="w-[455px] shrink-0 bg-cyan-300 select-text"
                       >
                         {/* Blue Subject Header */}
-                        <div className="bg-blue-600 text-white border-2 border-slate-900 px-2 py-1.5 flex items-center justify-between gap-2">
-                          <div className="w-5" />
+                        <div
+                          className={`${
+                            isAgamaSubject ? 'bg-indigo-700' : 'bg-blue-600'
+                          } text-white border-2 border-slate-900 px-2 py-1.5 flex items-center justify-between gap-2`}
+                        >
+                          {isAgamaSubject ? (
+                            <span className="px-1.5 py-0.5 rounded bg-amber-300 text-slate-950 text-[9px] font-black uppercase shrink-0">
+                              {effectiveAgamaKey}
+                            </span>
+                          ) : (
+                            <div className="w-5" />
+                          )}
                           <h3
                             className="text-xs font-black text-center tracking-wide truncate flex-1"
                             title={displaySubjectName}
@@ -1090,7 +1115,7 @@ export const LearningObjectiveSection: React.FC = () => {
                           {TP_COLUMN_KEYS.map((tpKey, rowIdx) => {
                             const hasLmSlot = rowIdx < LM_COLUMN_KEYS.length;
                             const lmKey = hasLmSlot ? LM_COLUMN_KEYS[rowIdx] : '';
-                            const lmDraftKey = `${selectedKelas}::${mapel.mataPelajaran}::${lmKey}`;
+                            const lmDraftKey = `${lmScopeKey}::${lmKey}`;
                             const lmVal = hasLmSlot
                               ? lmDraftKey in lmDrafts
                                 ? lmDrafts[lmDraftKey]

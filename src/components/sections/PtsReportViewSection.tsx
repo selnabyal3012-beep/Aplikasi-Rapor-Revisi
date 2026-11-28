@@ -12,7 +12,9 @@ import {
   Award,
   Sparkles,
   Info,
-  Upload
+  Upload,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 import { useApp, PAPER_SIZE_MAP, getReportFontCssStack } from '../../context/AppContext';
 import { ClassLevel, SemesterType } from '../../types';
@@ -24,7 +26,12 @@ import { PrintTypographyControl } from '../common/PrintTypographyControl';
 import { generateReportDescriptionFromTP, getNamaPelajaranAgama } from '../../utils/tpDescriptionHelper';
 import { matchesStudentScore, matchesStudentRecord } from '../../utils/studentSyncHelper';
 import { parseAndImportTemplate } from '../../utils/templateImporter';
-import * as XLSX from 'xlsx';
+import {
+  buildStyledExcelSheet,
+  createStyledWorkbook,
+  appendStyledSheet,
+  saveStyledWorkbook
+} from '../../utils/excelTableHelper';
 
 export const PtsReportViewSection: React.FC = () => {
   const appContext = useApp();
@@ -47,7 +54,9 @@ export const PtsReportViewSection: React.FC = () => {
     paperOrientation,
     paperMargins,
     printScale,
-    paperWidthPercent
+    paperWidthPercent,
+    printShowEkskul,
+    setPrintShowEkskul
   } = appContext;
 
   const paperStageRef = useRef<HTMLDivElement>(null);
@@ -280,12 +289,9 @@ export const PtsReportViewSection: React.FC = () => {
   };
 
   const downloadPtsTemplate = () => {
-    const schoolName = db.sekolah.namaSekolah || 'SD NEGERI BALIL';
     const schoolYear = db.sekolah.tahunPelajaran || '2026/2027';
-    const pemda = db.sekolah.namaPemerintah || 'PEMERINTAH KABUPATEN PEGUNUNGAN BINTANG';
-    const instansi = db.sekolah.namaInstansi || 'DINAS PENDIDIKAN DAN PENGAJARAN';
 
-    const wb = XLSX.utils.book_new();
+    const wb = createStyledWorkbook();
     const columns = [
       'NISN',
       'Nama Siswa',
@@ -299,52 +305,32 @@ export const PtsReportViewSection: React.FC = () => {
       'Deskripsi Capaian Pembelajaran'
     ];
 
-    const aoaData: (string | number)[][] = [
-      [pemda],
-      [instansi],
-      [schoolName],
-      ['FORMAT RESMI NILAI RAPOR PENILAIAN TENGAH SEMESTER (PTS)'],
-      [`Kelas: ${selectedKelas} • Semester: Tengah Semester ${selectedSemester} • Tahun Pelajaran: ${schoolYear}`],
-      [],
-      ['NO', ...columns],
-      ['(1)', ...columns.map((_, i) => `(${i + 2})`)],
-      ...studentScores.map((sc, i) => [
-        i + 1,
-        currentStudent?.nisn || '-',
-        currentStudent?.namaSiswa || '-',
-        sc.mapel.mataPelajaran,
-        sc.kkm,
-        sc.formatif ?? '',
-        sc.ptsScore ?? '',
-        sc.nilaiTengahSemester > 0 ? sc.nilaiTengahSemester : '',
-        sc.capaianKompetensi,
-        sc.linkedTpKodes?.join(', ') || 'TP001',
-        sc.catatan
-      ]),
-      ['', '', '', 'JUMLAH NILAI', '', '', '', totalPts, '', '', ''],
-      ['', '', '', 'RATA-RATA NILAI', '', '', '', Number(avgPts), '', '', '']
-    ];
+    const ws = buildStyledExcelSheet({
+      title: 'FORMAT RESMI NILAI RAPOR PENILAIAN TENGAH SEMESTER (PTS)',
+      subtitle: `Kelas: ${selectedKelas} • Semester: Tengah Semester ${selectedSemester} • Tahun Pelajaran: ${schoolYear}`,
+      headers: ['NO', ...columns],
+      rows: [
+        ...studentScores.map((sc, i) => [
+          i + 1,
+          currentStudent?.nisn || '-',
+          currentStudent?.namaSiswa || '-',
+          sc.mapel.mataPelajaran,
+          sc.kkm,
+          sc.formatif ?? '',
+          sc.ptsScore ?? '',
+          sc.nilaiTengahSemester > 0 ? sc.nilaiTengahSemester : '',
+          sc.capaianKompetensi,
+          sc.linkedTpKodes?.join(', ') || 'TP001',
+          sc.catatan
+        ]),
+        ['', '', '', 'JUMLAH NILAI', '', '', '', totalPts, '', '', ''],
+        ['', '', '', 'RATA-RATA NILAI', '', '', '', Number(avgPts), '', '', '']
+      ],
+      summaryRowCount: 2
+    });
 
-    for (let i = 0; i < 10; i++) {
-      aoaData.push([studentScores.length + 1 + i, ...columns.map(() => '')]);
-    }
-
-    const ws = XLSX.utils.aoa_to_sheet(aoaData);
-    ws['!cols'] = [
-      { wch: 6 },
-      { wch: 18 },
-      { wch: 30 },
-      { wch: 32 },
-      { wch: 8 },
-      { wch: 14 },
-      { wch: 14 },
-      { wch: 14 },
-      { wch: 20 },
-      { wch: 18 },
-      { wch: 55 }
-    ];
-    XLSX.utils.book_append_sheet(wb, ws, 'Template PTS');
-    XLSX.writeFile(wb, `template-nilai-pts-kelas-${selectedKelas}.xlsx`);
+    appendStyledSheet(wb, ws, 'Template PTS');
+    saveStyledWorkbook(wb, `template-nilai-pts-kelas-${selectedKelas}.xlsx`);
     showSaveNotification('Template resmi Rapor PTS (.xlsx) berhasil diunduh!');
   };
 
@@ -479,6 +465,20 @@ export const PtsReportViewSection: React.FC = () => {
           </label>
 
           <button
+            type="button"
+            onClick={() => setPrintShowEkskul(!printShowEkskul)}
+            className={`h-7 px-2 inline-flex items-center gap-1 rounded-md border text-[11px] font-bold transition-all shadow-2xs cursor-pointer ${
+              printShowEkskul
+                ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300'
+                : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300'
+            }`}
+            title={printShowEkskul ? 'Sembunyikan tabel Ekstrakurikuler' : 'Tampilkan tabel Ekstrakurikuler'}
+          >
+            {printShowEkskul ? <Eye size={12} /> : <EyeOff size={12} />}
+            <span>{printShowEkskul ? 'Sembunyikan Ekskul' : 'Tampilkan Ekskul'}</span>
+          </button>
+
+          <button
             onClick={handlePrint}
             className="w-7 h-7 inline-flex items-center justify-center bg-amber-600 hover:bg-amber-700 text-white rounded-md transition-all shadow-2xs cursor-pointer"
             title="Cetak Rapor PTS (A4)"
@@ -511,34 +511,29 @@ export const PtsReportViewSection: React.FC = () => {
         onUpload={handleImportFile}
         uploadLabel="Upload File"
         onExport={() => {
-          const wb = XLSX.utils.book_new();
-          const data: (string | number)[][] = [
-            [db.sekolah.namaPemerintah || 'PEMERINTAH KABUPATEN PEGUNUNGAN BINTANG'],
-            [db.sekolah.namaInstansi || 'DINAS PENDIDIKAN DAN PENGAJARAN'],
-            [db.sekolah.namaSekolah || 'SD NEGERI BALIL'],
-            ['RAPOR PENILAIAN TENGAH SEMESTER (PTS)'],
-            [`Nama Siswa: ${currentStudent.namaSiswa} • NISN: ${currentStudent.nisn}`],
-            [`Kelas: ${selectedKelas} • Semester: ${selectedSemester}`],
-            [],
-            ['NO', 'MATA PELAJARAN', 'KKM', 'FORMATIF', 'NILAI PTS', 'NILAI AKHIR', 'CAPAIAN KOMPETENSI', 'DESKRIPSI CAPAIAN PEMBELAJARAN'],
-            ['(1)', '(2)', '(3)', '(4)', '(5)', '(6)', '(7)', '(8)'],
-            ...studentScores.map((sc, i) => [
-              i + 1,
-              sc.mapel.mataPelajaran,
-              sc.kkm,
-              sc.formatif ?? '',
-              sc.ptsScore ?? '',
-              sc.nilaiTengahSemester > 0 ? sc.nilaiTengahSemester : '',
-              sc.capaianKompetensi,
-              sc.catatan
-            ]),
-            ['', 'JUMLAH NILAI', '', '', '', totalPts, '', ''],
-            ['', 'RATA-RATA NILAI', '', '', '', Number(avgPts), '', '']
-          ];
-          const ws = XLSX.utils.aoa_to_sheet(data);
-          ws['!cols'] = [{ wch: 6 }, { wch: 30 }, { wch: 8 }, { wch: 10 }, { wch: 10 }, { wch: 14 }, { wch: 22 }, { wch: 55 }];
-          XLSX.utils.book_append_sheet(wb, ws, 'Rapor PTS');
-          XLSX.writeFile(wb, `rapor-pts-${currentStudent.namaSiswa.toLowerCase().replace(/\s+/g, '-')}.xlsx`);
+          const wb = createStyledWorkbook();
+          const ws = buildStyledExcelSheet({
+            title: 'RAPOR PENILAIAN TENGAH SEMESTER (PTS)',
+            subtitle: `Nama Siswa: ${currentStudent.namaSiswa} (${currentStudent.nisn}) • Kelas: ${selectedKelas} • Semester: ${selectedSemester}`,
+            headers: ['NO', 'MATA PELAJARAN', 'KKM', 'FORMATIF', 'NILAI PTS', 'NILAI AKHIR', 'CAPAIAN KOMPETENSI', 'DESKRIPSI CAPAIAN PEMBELAJARAN'],
+            rows: [
+              ...studentScores.map((sc, i) => [
+                i + 1,
+                sc.mapel.mataPelajaran,
+                sc.kkm,
+                sc.formatif ?? '',
+                sc.ptsScore ?? '',
+                sc.nilaiTengahSemester > 0 ? sc.nilaiTengahSemester : '',
+                sc.capaianKompetensi,
+                sc.catatan
+              ]),
+              ['', 'JUMLAH NILAI', '', '', '', totalPts, '', ''],
+              ['', 'RATA-RATA NILAI', '', '', '', Number(avgPts), '', '']
+            ],
+            summaryRowCount: 2
+          });
+          appendStyledSheet(wb, ws, 'Rapor PTS');
+          saveStyledWorkbook(wb, `rapor-pts-${currentStudent.namaSiswa.toLowerCase().replace(/\s+/g, '-')}.xlsx`);
         }}
         exportLabel="Expor Excel (.xlsx)"
         onClear={() => {}}
@@ -601,11 +596,11 @@ export const PtsReportViewSection: React.FC = () => {
       {/* Main Printable Area (Paper Document) */}
       <div
         ref={paperStageRef}
-        className="bg-slate-200/80 dark:bg-slate-900/50 p-2 sm:p-4 rounded-2xl border border-slate-300/80 overflow-x-auto print:bg-white print:p-0 print:border-none print:overflow-visible"
+        className="printable-print-zone bg-white p-1 sm:p-2 overflow-x-auto print:bg-white print:p-0 print:border-none print:overflow-visible print:block"
         style={{ ['--screen-paper-zoom' as string]: effectiveScreenZoom.toFixed(3) }}
       >
         <div
-          className={`report-typography-scope report-paper-sheet bg-white shadow-[0_10px_28px_-6px_rgba(15,23,42,0.22)] ring-1 ring-slate-300/90 print:ring-0 print:shadow-none print:border-none ${sheetMaxWClass} mx-auto printable-area text-slate-900 leading-normal scroll-smooth print:max-w-none print:w-full`}
+          className={`report-typography-scope report-paper-sheet bg-white shadow-2xs border border-slate-200 print:border-none print:shadow-none ${sheetMaxWClass} mx-auto printable-area text-slate-900 leading-normal scroll-smooth print:max-w-none print:w-full`}
           style={{ fontFamily: reportFontCss, fontSize: printFontSize, lineHeight: printLineHeight }}
         >
           {/* Kop Sekolah dengan Logo Kab & Tut Wuri Handayani */}
@@ -660,21 +655,21 @@ export const PtsReportViewSection: React.FC = () => {
         </div>
 
         {/* Data Siswa */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 text-xs border border-slate-300 p-3.5 rounded-lg bg-slate-50/70 mb-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 text-xs border border-slate-900 p-3.5 bg-white mb-6">
           <div className="flex">
-            <span className="w-[10.5em] shrink-0 text-slate-600 font-semibold">Nama Peserta Didik</span>
+            <span className="w-[10.5em] shrink-0 text-slate-700 font-semibold">Nama Peserta Didik</span>
             <span className="font-bold text-slate-900">: {currentStudent?.namaSiswa}</span>
           </div>
           <div className="flex">
-            <span className="w-[9.5em] shrink-0 text-slate-600 font-semibold">Kelas / Fase</span>
+            <span className="w-[9.5em] shrink-0 text-slate-700 font-semibold">Kelas / Fase</span>
             <span className="font-bold text-slate-900">: Kelas {selectedKelas} (Fase {currentStudent?.fase || 'B'})</span>
           </div>
           <div className="flex">
-            <span className="w-[10.5em] shrink-0 text-slate-600 font-semibold">NISN / NIS</span>
+            <span className="w-[10.5em] shrink-0 text-slate-700 font-semibold">NISN / NIS</span>
             <span className="font-bold text-slate-900">: {currentStudent?.nisn || '-'} / {currentStudent?.nis || '-'}</span>
           </div>
           <div className="flex">
-            <span className="w-[9.5em] shrink-0 text-slate-600 font-semibold">Semester</span>
+            <span className="w-[9.5em] shrink-0 text-slate-700 font-semibold">Semester</span>
             <span className="font-bold text-slate-900">: Tengah Semester {selectedSemester}</span>
           </div>
         </div>
@@ -684,22 +679,22 @@ export const PtsReportViewSection: React.FC = () => {
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 mb-2 flex items-center gap-1.5">
             A. NILAI CAPAIAN PEMBELAJARAN TENGAH SEMESTER
           </h3>
-          <table className="w-full text-[11px] border-collapse border border-slate-900">
+          <table className="w-full text-[11px] border-collapse border border-slate-900 bg-white">
             <thead>
-              <tr className="bg-slate-100 text-slate-900 text-center font-bold">
+              <tr className="bg-white text-slate-900 text-center font-bold">
                 <th className="border border-slate-900 py-2 px-2 w-[2.8em]">No</th>
                 <th className="border border-slate-900 py-2 px-3 text-left min-w-[9em] w-[20%]">Mata Pelajaran</th>
                 <th className="border border-slate-900 py-2 px-2 w-[3.8em]">KKM</th>
                 <th className="border border-slate-900 py-2 px-2 w-[4.8em]">Formatif</th>
                 <th className="border border-slate-900 py-2 px-2 w-[4.8em]">Nilai PTS</th>
-                <th className="border border-slate-900 py-2 px-2 w-[4.8em] bg-amber-50">Nilai Akhir</th>
+                <th className="border border-slate-900 py-2 px-2 w-[4.8em] bg-white">Nilai Akhir</th>
                 <th className="border border-slate-900 py-2 px-2 w-[7em]">Capaian Kompetensi</th>
                 <th className="border border-slate-900 py-2 px-3 text-left">Deskripsi Capaian Pembelajaran</th>
               </tr>
             </thead>
             <tbody>
               {studentScores.map((item, idx) => (
-                <tr key={item.mapel.kode || item.mapel.mataPelajaran || idx} className="border-t border-slate-900">
+                <tr key={item.mapel.kode || item.mapel.mataPelajaran || idx} className="border-t border-slate-900 bg-white">
                   <td className="border border-slate-900 py-2 px-2 text-center font-mono">{idx + 1}</td>
                   <td className="border border-slate-900 py-2 px-3 font-semibold text-slate-900">
                     {item.mapel.mataPelajaran}
@@ -713,7 +708,7 @@ export const PtsReportViewSection: React.FC = () => {
                   <td className="border border-slate-900 py-2 px-2 text-center font-mono">
                     {item.ptsScore ?? '-'}
                   </td>
-                  <td className="border border-slate-900 py-2 px-2 text-center font-mono font-bold bg-amber-50/50">
+                  <td className="border border-slate-900 py-2 px-2 text-center font-mono font-bold bg-white">
                     {item.nilaiTengahSemester > 0 ? item.nilaiTengahSemester : '-'}
                   </td>
                   <td className="border border-slate-900 py-2 px-2 text-center font-semibold text-slate-800">
@@ -726,25 +721,25 @@ export const PtsReportViewSection: React.FC = () => {
               ))}
             </tbody>
             <tfoot>
-              <tr className="bg-slate-100 font-bold border-t-2 border-slate-900">
+              <tr className="bg-white font-bold border-t-2 border-slate-900">
                 <td colSpan={5} className="border border-slate-900 py-2 px-3 text-right uppercase tracking-wider">
                   JUMLAH NILAI :
                 </td>
-                <td className="border border-slate-900 py-2 px-2 text-center font-mono text-sm bg-slate-200 font-black">
+                <td className="border border-slate-900 py-2 px-2 text-center font-mono text-sm bg-white font-black text-slate-900">
                   {totalPts}
                 </td>
-                <td colSpan={2} className="border border-slate-900 py-2 px-3 text-slate-600 text-[10px]">
+                <td colSpan={2} className="border border-slate-900 py-2 px-3 text-slate-700 text-[10px]">
                   Total akumulasi nilai seluruh mata pelajaran
                 </td>
               </tr>
-              <tr className="bg-slate-100 font-bold border-t border-slate-900">
+              <tr className="bg-white font-bold border-t border-slate-900">
                 <td colSpan={5} className="border border-slate-900 py-2 px-3 text-right uppercase tracking-wider">
                   RATA-RATA NILAI :
                 </td>
-                <td className="border border-slate-900 py-2 px-2 text-center font-mono text-sm bg-amber-100 font-black text-amber-950">
+                <td className="border border-slate-900 py-2 px-2 text-center font-mono text-sm bg-white font-black text-slate-900">
                   {avgPts}
                 </td>
-                <td colSpan={2} className="border border-slate-900 py-2 px-3 text-slate-600 text-[10px]">
+                <td colSpan={2} className="border border-slate-900 py-2 px-3 text-slate-700 text-[10px]">
                   Skala Penilaian: 0 - 100
                 </td>
               </tr>
@@ -753,7 +748,22 @@ export const PtsReportViewSection: React.FC = () => {
         </div>
 
         {/* B. KEHADIRAN & EKSTRAKURIKULER */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+        <div className="no-print flex justify-end mb-1">
+          <button
+            type="button"
+            onClick={() => setPrintShowEkskul(!printShowEkskul)}
+            className={`inline-flex items-center gap-1 h-6 px-2 rounded-md border text-[10.5px] font-bold cursor-pointer transition-colors ${
+              printShowEkskul
+                ? 'bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-700 border-slate-300'
+                : 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600 shadow-2xs'
+            }`}
+            title={printShowEkskul ? 'Sembunyikan Ekstrakurikuler' : 'Tampilkan Ekstrakurikuler'}
+          >
+            {printShowEkskul ? <EyeOff size={11} /> : <Eye size={11} />}
+            <span>{printShowEkskul ? 'Sembunyikan Ekstrakurikuler' : 'Tampilkan Ekstrakurikuler'}</span>
+          </button>
+        </div>
+        <div className={`grid grid-cols-1 ${printShowEkskul ? 'sm:grid-cols-2' : ''} gap-4 mb-6`}>
           {/* Kehadiran */}
           <div>
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 mb-2">
@@ -784,34 +794,36 @@ export const PtsReportViewSection: React.FC = () => {
           </div>
 
           {/* Ekstrakurikuler */}
-          <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 mb-2">
-              C. KEGIATAN EKSTRAKURIKULER
-            </h3>
-            <table className="w-full text-[11px] border-collapse border border-slate-900">
-              <thead>
-                <tr className="bg-slate-100">
-                  <th className="border border-slate-900 py-1 px-2 text-left">Kegiatan</th>
-                  <th className="border border-slate-900 py-1 px-2 text-center w-20">Predikat</th>
-                </tr>
-              </thead>
-              <tbody>
-                {studentEkskul.length > 0 ? (
-                  studentEkskul.map((e, idx) => (
-                    <tr key={idx}>
-                      <td className="border border-slate-900 py-1 px-2">{e.jenisEkstrakurikuler}</td>
-                      <td className="border border-slate-900 py-1 px-2 text-center font-semibold">{e.predikat}</td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td className="border border-slate-900 py-1 px-2">Pramuka Siaga / Penggalang</td>
-                    <td className="border border-slate-900 py-1 px-2 text-center font-semibold">Baik</td>
+          {printShowEkskul && (
+            <div>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 mb-2">
+                C. KEGIATAN EKSTRAKURIKULER
+              </h3>
+              <table className="w-full text-[11px] border-collapse border border-slate-900 bg-white">
+                <thead>
+                  <tr className="bg-white">
+                    <th className="border border-slate-900 py-1 px-2 text-left">Kegiatan</th>
+                    <th className="border border-slate-900 py-1 px-2 text-center w-20">Predikat</th>
                   </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {studentEkskul.length > 0 ? (
+                    studentEkskul.map((e, idx) => (
+                      <tr key={idx}>
+                        <td className="border border-slate-900 py-1 px-2">{e.jenisEkstrakurikuler}</td>
+                        <td className="border border-slate-900 py-1 px-2 text-center font-semibold">{e.predikat}</td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td className="border border-slate-900 py-1 px-2">Pramuka Siaga / Penggalang</td>
+                      <td className="border border-slate-900 py-1 px-2 text-center font-semibold">Baik</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
 
         {/* D. CATATAN & MOTIVASI WALI KELAS */}
@@ -819,7 +831,7 @@ export const PtsReportViewSection: React.FC = () => {
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 mb-2">
             D. CATATAN WALI KELAS & SARAN PEMBINAAN
           </h3>
-          <div className="border border-slate-900 p-3.5 rounded-sm min-h-[55px] text-xs leading-relaxed italic bg-amber-50/20 text-slate-800">
+          <div className="border border-slate-900 p-3.5 rounded-sm min-h-[55px] text-xs leading-relaxed italic bg-white text-slate-800">
             &ldquo;{studentNote}&rdquo;
           </div>
         </div>

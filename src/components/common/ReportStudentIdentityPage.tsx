@@ -228,7 +228,7 @@ export const ReportStudentIdentityPage: React.FC<ReportStudentIdentityPageProps>
         <div className="flex items-end justify-between px-6 sm:px-12">
           {/* Kotak Pas Foto 3x4 */}
           <div className="flex flex-col items-center">
-            <div className="w-[30mm] h-[40mm] border-2 border-black flex items-center justify-center bg-slate-50 text-center p-2 text-slate-500 shadow-2xs">
+            <div className="w-[30mm] h-[40mm] border-2 border-black flex items-center justify-center bg-white text-center p-2 text-slate-600">
               <span className="text-[11px] font-sans">Pas Foto<br />3 x 4 cm</span>
             </div>
           </div>

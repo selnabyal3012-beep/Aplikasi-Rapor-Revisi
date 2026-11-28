@@ -286,6 +286,43 @@ html.dark {
     background-color: #ffffff !important;
   }
 
+  /* ONLY print the white Rapor paper area cleanly — pure white background everywhere */
+  .printable-print-zone,
+  .report-preview-zoom-stage,
+  .print-student-container {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    overflow: visible !important;
+  }
+
+  .report-paper-sheet,
+  .report-typography-scope,
+  .report-typography-scope div:not(.no-print),
+  .report-typography-scope section,
+  .report-typography-scope table,
+  .report-typography-scope thead,
+  .report-typography-scope tbody,
+  .report-typography-scope tfoot,
+  .report-typography-scope tr,
+  .report-typography-scope th,
+  .report-typography-scope td {
+    background-color: #ffffff !important;
+    background-image: none !important;
+    box-shadow: none !important;
+  }
+
+  .report-paper-sheet {
+    border: none !important;
+    outline: none !important;
+    border-radius: 0 !important;
+    color: #000000 !important;
+  }
+
   /* Force table borders and clean rendering */
   table {
     border-collapse: collapse !important;

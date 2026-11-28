@@ -6,7 +6,12 @@ import { StandardActionToolbar } from '../common/StandardActionToolbar';
 import { SaveStatusIndicator } from '../common/SaveStatusIndicator';
 import { StudentFilterSelect } from '../common/StudentFilterSelect';
 import { useSaveFeedback } from '../../hooks/useSaveFeedback';
-import * as XLSX from 'xlsx';
+import {
+  buildStyledExcelSheet,
+  createStyledWorkbook,
+  appendStyledSheet,
+  saveStyledWorkbook
+} from '../../utils/excelTableHelper';
 import { parseAndImportTemplate } from '../../utils/templateImporter';
 
 export const P5ProjectSection: React.FC = () => {
@@ -59,17 +64,12 @@ export const P5ProjectSection: React.FC = () => {
   };
 
   const handleExportExcel = () => {
-    const wb = XLSX.utils.book_new();
-    const data: (string | number)[][] = [
-      [db.sekolah.namaPemerintah || 'PEMERINTAH KABUPATEN PEGUNUNGAN BINTANG'],
-      [db.sekolah.namaInstansi || 'DINAS PENDIDIKAN DAN PENGAJARAN'],
-      [db.sekolah.namaSekolah || 'SD NEGERI BALIL'],
-      ['DATA PROJEK PENGUATAN PROFIL PELAJAR PANCASILA (P5)'],
-      [`Kelas: ${selectedKelas} • Fase: ${selectedFase} • Semester: ${selectedSemester}`],
-      [],
-      ['NO', 'KODE PROJEK', 'JUDUL PROJEK', 'TEMA P5', 'FASE', 'DESKRIPSI PROJEK'],
-      ['(1)', '(2)', '(3)', '(4)', '(5)', '(6)'],
-      ...projekKelas.map((p, idx) => [
+    const wb = createStyledWorkbook();
+    const ws = buildStyledExcelSheet({
+      title: 'DATA PROJEK PENGUATAN PROFIL PELAJAR PANCASILA (P5)',
+      subtitle: `${db.sekolah.namaSekolah || 'SD NEGERI BALIL'} • Kelas: ${selectedKelas} • Fase: ${selectedFase} • Semester: ${selectedSemester}`,
+      headers: ['NO', 'KODE PROJEK', 'JUDUL PROJEK', 'TEMA P5', 'FASE', 'DESKRIPSI PROJEK'],
+      rows: projekKelas.map((p, idx) => [
         idx + 1,
         p.idProjek,
         p.namaProjek,
@@ -77,11 +77,9 @@ export const P5ProjectSection: React.FC = () => {
         p.fase,
         p.deskripsiProjek
       ])
-    ];
-    const ws = XLSX.utils.aoa_to_sheet(data);
-    ws['!cols'] = [{ wch: 6 }, { wch: 14 }, { wch: 32 }, { wch: 26 }, { wch: 8 }, { wch: 55 }];
-    XLSX.utils.book_append_sheet(wb, ws, 'Projek P5');
-    XLSX.writeFile(wb, `projek-p5-kelas-${selectedKelas}.xlsx`);
+    });
+    appendStyledSheet(wb, ws, 'Projek P5');
+    saveStyledWorkbook(wb, `projek-p5-kelas-${selectedKelas}.xlsx`);
   };
 
   const handleImportFile = async (file: File) => {

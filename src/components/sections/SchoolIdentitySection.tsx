@@ -21,7 +21,12 @@ import { useSaveFeedback } from '../../hooks/useSaveFeedback';
 import { SaveStatusIndicator } from '../common/SaveStatusIndicator';
 import { compressLogoImageFile } from '../common/OfficialLogos';
 import { parseAndImportTemplate } from '../../utils/templateImporter';
-import * as XLSX from 'xlsx';
+import {
+  buildStyledExcelSheet,
+  createStyledWorkbook,
+  appendStyledSheet,
+  saveStyledWorkbook
+} from '../../utils/excelTableHelper';
 
 const VALID_FASE: FaseType[] = ['A', 'B', 'C', 'D', 'E', 'F'];
 
@@ -205,10 +210,8 @@ export const SchoolIdentitySection: React.FC = () => {
   };
 
   const handleExportExcel = () => {
-    const wb = XLSX.utils.book_new();
+    const wb = createStyledWorkbook();
     const rows: (string | number)[][] = [
-      ['PROFIL SEKOLAH & IDENTITAS TERHUBUNG'],
-      ['Parameter', 'Nilai / Keterangan'],
       ['Nama Pemerintah', formData.namaPemerintah || ''],
       ['Nama Instansi', formData.namaInstansi || ''],
       ['Nama Sekolah', formData.namaSekolah || ''],
@@ -237,10 +240,15 @@ export const SchoolIdentitySection: React.FC = () => {
       ['Jumlah Siswa', formData.jumlahSiswaProfil ?? activeClassCount],
       ['Fase', formData.fase || '']
     ];
-    const ws = XLSX.utils.aoa_to_sheet(rows);
-    ws['!cols'] = [{ wch: 28 }, { wch: 48 }];
-    XLSX.utils.book_append_sheet(wb, ws, 'Profil Sekolah');
-    XLSX.writeFile(wb, `profil-sekolah-${formData.npsn || 'sdn-balil'}.xlsx`);
+    const ws = buildStyledExcelSheet({
+      title: 'PROFIL SEKOLAH & IDENTITAS TERHUBUNG',
+      subtitle: `${formData.namaSekolah || 'SD NEGERI BALIL'} • Tahun Pelajaran: ${formData.tahunPelajaran || ''}`,
+      headers: ['Parameter', 'Nilai / Keterangan'],
+      rows,
+      customColWidths: [{ wch: 30 }, { wch: 50 }]
+    });
+    appendStyledSheet(wb, ws, 'Profil Sekolah');
+    saveStyledWorkbook(wb, `profil-sekolah-${formData.npsn || 'sdn-balil'}.xlsx`);
   };
 
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {

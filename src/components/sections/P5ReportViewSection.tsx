@@ -8,7 +8,12 @@ import { PrintTypographyControl } from '../common/PrintTypographyControl';
 import { matchesStudentRecord } from '../../utils/studentSyncHelper';
 import { parseAndImportTemplate } from '../../utils/templateImporter';
 import { triggerSafePrint } from '../../utils/printHelper';
-import * as XLSX from 'xlsx';
+import {
+  buildStyledExcelSheet,
+  createStyledWorkbook,
+  appendStyledSheet,
+  saveStyledWorkbook
+} from '../../utils/excelTableHelper';
 
 export const P5ReportViewSection: React.FC = () => {
   const appContext = useApp();
@@ -188,18 +193,32 @@ export const P5ReportViewSection: React.FC = () => {
         onImport={handleImportFile}
         importLabel="Impor Data"
         onExport={() => {
-          const wb = XLSX.utils.book_new();
-          const data: (string | number)[][] = [
-            [db.sekolah.namaPemerintah || 'PEMERINTAH KABUPATEN PEGUNUNGAN BINTANG'],
-            [db.sekolah.namaInstansi || 'DINAS PENDIDIKAN DAN PENGAJARAN'],
-            [db.sekolah.namaSekolah || 'SD NEGERI BALIL'],
-            ['RAPOR PROJEK PENGUATAN PROFIL PELAJAR PANCASILA (P5)'],
-            [`Nama Siswa: ${currentStudent.namaSiswa} • NISN: ${currentStudent.nisn}`],
-            [`Kelas: ${selectedKelas} • Semester: ${selectedSemester} • Fase: ${selectedFase}`]
-          ];
-          const ws = XLSX.utils.aoa_to_sheet(data);
-          XLSX.utils.book_append_sheet(wb, ws, 'Rapor P5');
-          XLSX.writeFile(wb, `rapor-p5-${currentStudent.namaSiswa.toLowerCase().replace(/\s+/g, '-')}.xlsx`);
+          const wb = createStyledWorkbook();
+          const p5Rows: (string | number)[][] = [];
+          projekList.forEach((pr) => {
+            const studentScores = db.p5Nilai.filter(
+              (n) => n.idProjek === pr.idProjek && matchesStudentRecord(n, currentStudent)
+            );
+            studentScores.forEach((sc) => {
+              p5Rows.push([
+                p5Rows.length + 1,
+                pr.namaProjek,
+                pr.tema,
+                sc.dimensi,
+                sc.elemen,
+                sc.capaian,
+                sc.deskripsi
+              ]);
+            });
+          });
+          const ws = buildStyledExcelSheet({
+            title: 'RAPOR PROJEK PENGUATAN PROFIL PELAJAR PANCASILA (P5)',
+            subtitle: `Nama Siswa: ${currentStudent.namaSiswa} (${currentStudent.nisn}) • Kelas: ${selectedKelas} • Semester: ${selectedSemester} • Fase: ${selectedFase}`,
+            headers: ['NO', 'JUDUL PROJEK', 'TEMA', 'DIMENSI', 'ELEMEN', 'CAPAIAN', 'CATATAN PROSES PERKEMBANGAN'],
+            rows: p5Rows
+          });
+          appendStyledSheet(wb, ws, 'Rapor P5');
+          saveStyledWorkbook(wb, `rapor-p5-${currentStudent.namaSiswa.toLowerCase().replace(/\s+/g, '-')}.xlsx`);
         }}
         exportLabel="Expor Excel (.xlsx)"
         onUpload={handleImportFile}
@@ -224,7 +243,7 @@ export const P5ReportViewSection: React.FC = () => {
 
       {/* Official P5 Report Paper (F4 / A4 Vertikal or Horizontal Printable Area) */}
       <div
-        className={`report-typography-scope report-paper-sheet bg-white rounded-xl shadow-lg border border-slate-200 ${sheetMaxWClass} mx-auto print:shadow-none print:border-none print:p-0 print:m-0 print:max-w-none print:w-full printable-area text-slate-900`}
+        className={`report-typography-scope report-paper-sheet bg-white shadow-2xs border border-slate-200 ${sheetMaxWClass} mx-auto print:shadow-none print:border-none print:p-0 print:m-0 print:max-w-none print:w-full printable-area text-slate-900`}
         style={{ fontFamily: reportFontCss, fontSize: printFontSize, lineHeight: printLineHeight }}
       >
         {/* KOP RESMI */}
@@ -330,8 +349,8 @@ export const P5ReportViewSection: React.FC = () => {
           return (
             <div key={pr.idProjek} className="mb-8">
               {/* Project Header */}
-              <div className="bg-slate-100 p-3 rounded-t-xs border border-slate-900 border-b-0">
-                <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider block">
+              <div className="bg-white p-3 border border-slate-900 border-b-0">
+                <span className="text-[11px] font-bold text-slate-900 uppercase tracking-wider block">
                   Projek {pIdx + 1} • Tema: {pr.tema}
                 </span>
                 <h3 className="text-sm font-bold text-slate-900">{pr.namaProjek}</h3>
@@ -341,9 +360,9 @@ export const P5ReportViewSection: React.FC = () => {
               </div>
 
               {/* Matrix Table */}
-              <table className="w-full text-[11px] border-collapse border border-slate-900">
+              <table className="w-full text-[11px] border-collapse border border-slate-900 bg-white">
                 <thead>
-                  <tr className="bg-slate-50 text-slate-900">
+                  <tr className="bg-white text-slate-900">
                     <th rowSpan={2} className="border border-slate-900 py-2 px-2 text-center w-8">No</th>
                     <th rowSpan={2} className="border border-slate-900 py-2 px-3 text-left w-52">
                       Dimensi & Elemen Sasaran
@@ -355,7 +374,7 @@ export const P5ReportViewSection: React.FC = () => {
                       Catatan Proses Perkembangan
                     </th>
                   </tr>
-                  <tr className="bg-slate-50 text-slate-900 text-[10px]">
+                  <tr className="bg-white text-slate-900 text-[10px]">
                     <th className="border border-slate-900 py-1 px-1 text-center w-10">BB</th>
                     <th className="border border-slate-900 py-1 px-1 text-center w-10">MB</th>
                     <th className="border border-slate-900 py-1 px-1 text-center w-10">BSH</th>
@@ -404,7 +423,7 @@ export const P5ReportViewSection: React.FC = () => {
         })}
 
         {/* Legend */}
-        <div className="p-3 bg-slate-50 border border-slate-900 rounded-xs text-[10px] text-slate-700 mb-8 space-y-1">
+        <div className="p-3 bg-white border border-slate-900 text-[10px] text-slate-700 mb-8 space-y-1">
           <span className="font-bold block uppercase tracking-wider text-slate-800">Keterangan Skala Capaian:</span>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <div><strong>BB</strong>: Belum Berkembang</div>

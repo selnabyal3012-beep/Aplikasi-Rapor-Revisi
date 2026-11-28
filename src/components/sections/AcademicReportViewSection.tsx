@@ -54,7 +54,12 @@ import {
 } from '../print/ReportAcademicTables';
 import { parseAndImportTemplate } from '../../utils/templateImporter';
 import { triggerSafePrint } from '../../utils/printHelper';
-import * as XLSX from 'xlsx';
+import {
+  buildStyledExcelSheet,
+  createStyledWorkbook,
+  appendStyledSheet,
+  saveStyledWorkbook
+} from '../../utils/excelTableHelper';
 
 function getNextClass(current: ClassLevel): string {
   switch (current) {
@@ -158,6 +163,8 @@ export const AcademicReportViewSection: React.FC<AcademicReportViewSectionProps>
     setPrintScale,
     paperWidthPercent,
     setPaperWidthPercent,
+    printShowEkskul,
+    setPrintShowEkskul,
     updateSekolah
   } = appContext;
 
@@ -525,12 +532,9 @@ export const AcademicReportViewSection: React.FC<AcademicReportViewSectionProps>
   };
 
   const handleDownloadReportTemplate = () => {
-    const schoolName = db.sekolah.namaSekolah || 'SD NEGERI BALIL';
     const schoolYear = db.sekolah.tahunPelajaran || '2026/2027';
-    const pemda = db.sekolah.namaPemerintah || 'PEMERINTAH KABUPATEN PEGUNUNGAN BINTANG';
-    const instansi = db.sekolah.namaInstansi || 'DINAS PENDIDIKAN DAN PENGAJARAN';
 
-    const wb = XLSX.utils.book_new();
+    const wb = createStyledWorkbook();
     const columns = [
       'NISN',
       'Nama Siswa',
@@ -548,60 +552,36 @@ export const AcademicReportViewSection: React.FC<AcademicReportViewSectionProps>
       'Keputusan Kenaikan Kelas'
     ];
 
-    const aoaData: (string | number)[][] = [
-      [pemda],
-      [instansi],
-      [schoolName],
-      [`FORMAT RESMI RAPOR AKHIR SEMESTER: ${activeSemester === 'Ganjil' || activeSemester === '1' ? 'SEMESTER 1 (GANJIL)' : 'SEMESTER 2 (GENAP)'}`],
-      [`Nama Siswa: ${currentStudent?.namaSiswa || '-'} • NISN: ${currentStudent?.nisn || '-'} • Kelas: ${selectedKelas}`],
-      [],
-      ['NO', ...columns],
-      ['(1)', ...columns.map((_, i) => `(${i + 2})`)],
-      ...studentScores.map((sc, i) => [
-        i + 1,
-        currentStudent?.nisn || '-',
-        currentStudent?.namaSiswa || '-',
-        selectedKelas,
-        activeSemester,
-        sc.mapel.mataPelajaran,
-        sc.score.kkm,
-        sc.score.formatif ?? '',
-        sc.score.nilaiPts ?? '',
-        sc.score.nilaiAkhir > 0 ? sc.score.nilaiAkhir : '',
-        sc.score.capaianKompetensi,
-        sc.score.deskripsiRapor,
-        `${studentAttendance.sakit}S / ${studentAttendance.izin}I / ${studentAttendance.alpa}A`,
-        studentNote,
-        displayNaikKelas
-      ]),
-      ['', '', '', '', '', 'JUMLAH NILAI', '', '', '', totalNilai, '', '', '', '', ''],
-      ['', '', '', '', '', 'RATA-RATA NILAI', '', '', '', Number(rataRataNilai), '', '', '', '', '']
-    ];
+    const ws = buildStyledExcelSheet({
+      title: `FORMAT RESMI RAPOR AKHIR SEMESTER: ${activeSemester === 'Ganjil' || activeSemester === '1' ? 'SEMESTER 1 (GANJIL)' : 'SEMESTER 2 (GENAP)'}`,
+      subtitle: `Nama Siswa: ${currentStudent?.namaSiswa || '-'} (${currentStudent?.nisn || '-'}) • Kelas: ${selectedKelas} • Tahun Pelajaran: ${schoolYear}`,
+      headers: ['NO', ...columns],
+      rows: [
+        ...studentScores.map((sc, i) => [
+          i + 1,
+          currentStudent?.nisn || '-',
+          currentStudent?.namaSiswa || '-',
+          selectedKelas,
+          activeSemester,
+          sc.mapel.mataPelajaran,
+          sc.score.kkm,
+          sc.score.formatif ?? '',
+          sc.score.nilaiPts ?? '',
+          sc.score.nilaiAkhir > 0 ? sc.score.nilaiAkhir : '',
+          sc.score.capaianKompetensi,
+          sc.score.deskripsiRapor,
+          `${studentAttendance.sakit}S / ${studentAttendance.izin}I / ${studentAttendance.alpa}A`,
+          studentNote,
+          displayNaikKelas
+        ]),
+        ['', '', '', '', '', 'JUMLAH NILAI', '', '', '', totalNilai, '', '', '', '', ''],
+        ['', '', '', '', '', 'RATA-RATA NILAI', '', '', '', Number(rataRataNilai), '', '', '', '', '']
+      ],
+      summaryRowCount: 2
+    });
 
-    for (let i = 0; i < 5; i++) {
-      aoaData.push([studentScores.length + 1 + i, ...columns.map(() => '')]);
-    }
-
-    const ws = XLSX.utils.aoa_to_sheet(aoaData);
-    ws['!cols'] = [
-      { wch: 6 },
-      { wch: 18 },
-      { wch: 30 },
-      { wch: 8 },
-      { wch: 10 },
-      { wch: 32 },
-      { wch: 8 },
-      { wch: 10 },
-      { wch: 10 },
-      { wch: 12 },
-      { wch: 22 },
-      { wch: 60 },
-      { wch: 16 },
-      { wch: 45 },
-      { wch: 25 }
-    ];
-    XLSX.utils.book_append_sheet(wb, ws, 'Template Rapor');
-    XLSX.writeFile(wb, `template-rapor-semester-${activeSemester}-kelas-${selectedKelas}.xlsx`);
+    appendStyledSheet(wb, ws, 'Template Rapor');
+    saveStyledWorkbook(wb, `template-rapor-semester-${activeSemester}-kelas-${selectedKelas}.xlsx`);
     showSaveNotification('Template resmi Rapor Akhir Semester (.xlsx) berhasil diunduh!');
   };
 
@@ -880,6 +860,19 @@ export const AcademicReportViewSection: React.FC<AcademicReportViewSectionProps>
             )}
             <button
               type="button"
+              onClick={() => setPrintShowEkskul(!printShowEkskul)}
+              className={`inline-flex items-center gap-1 h-6 px-2 rounded-md border text-[10.5px] font-bold shadow-2xs cursor-pointer transition-colors ${
+                printShowEkskul
+                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300'
+                  : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300'
+              }`}
+              title={printShowEkskul ? 'Sembunyikan tabel Ekstrakurikuler pada Rapor' : 'Tampilkan tabel Ekstrakurikuler pada Rapor'}
+            >
+              {printShowEkskul ? <Eye size={11} /> : <EyeOff size={11} />}
+              <span>{printShowEkskul ? 'Sembunyikan Ekskul' : 'Tampilkan Ekskul'}</span>
+            </button>
+            <button
+              type="button"
               onClick={() => openReportPreview(currentStudent.idSiswa)}
               className="inline-flex items-center gap-1 h-6 px-2 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-[10.5px] font-bold shadow-2xs cursor-pointer"
               title="Preview Rapor Layar Penuh"
@@ -1027,6 +1020,20 @@ export const AcademicReportViewSection: React.FC<AcademicReportViewSectionProps>
               aria-label="Cetak Lembar Ini"
             >
               <FileCheck2 size={13} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setPrintShowEkskul(!printShowEkskul)}
+              className={`inline-flex items-center gap-1 h-7 px-2 rounded-md border text-[11px] font-bold transition-colors cursor-pointer ${
+                printShowEkskul
+                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300'
+                  : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300'
+              }`}
+              title={printShowEkskul ? 'Sembunyikan tabel Ekstrakurikuler di Rapor' : 'Tampilkan tabel Ekstrakurikuler di Rapor'}
+            >
+              {printShowEkskul ? <Eye size={12} /> : <EyeOff size={12} />}
+              <span>{printShowEkskul ? 'Sembunyikan Ekskul' : 'Tampilkan Ekskul'}</span>
             </button>
 
             <button
@@ -1288,34 +1295,29 @@ export const AcademicReportViewSection: React.FC<AcademicReportViewSectionProps>
         onUpload={handleImportFile}
         uploadLabel="Upload File"
         onExport={() => {
-          const wb = XLSX.utils.book_new();
-          const data: (string | number)[][] = [
-            [db.sekolah.namaPemerintah || 'PEMERINTAH KABUPATEN PEGUNUNGAN BINTANG'],
-            [db.sekolah.namaInstansi || 'DINAS PENDIDIKAN DAN PENGAJARAN'],
-            [db.sekolah.namaSekolah || 'SD NEGERI BALIL'],
-            ['RAPOR (LAPORAN HASIL BELAJAR PESERTA DIDIK)'],
-            [`Nama Siswa: ${currentStudent?.namaSiswa || '-'} • NISN: ${currentStudent?.nisn || '-'}`],
-            [`Kelas: ${selectedKelas} • Semester: ${activeSemester}`],
-            [],
-            ['NO', 'MATA PELAJARAN', 'KKM', 'FORMATIF', 'NILAI PTS', 'NILAI AKHIR', 'CAPAIAN KOMPETENSI', 'DESKRIPSI CAPAIAN PEMBELAJARAN'],
-            ['(1)', '(2)', '(3)', '(4)', '(5)', '(6)', '(7)', '(8)'],
-            ...studentScores.map((sc, i) => [
-              i + 1,
-              sc.mapel.mataPelajaran,
-              sc.score.kkm,
-              sc.score.formatif ?? '',
-              sc.score.nilaiPts ?? '',
-              sc.score.nilaiAkhir > 0 ? sc.score.nilaiAkhir : '',
-              sc.score.capaianKompetensi,
-              sc.score.deskripsiRapor
-            ]),
-            ['', 'JUMLAH NILAI', '', '', '', totalNilai, '', ''],
-            ['', 'RATA-RATA NILAI', '', '', '', Number(rataRataNilai), '', '']
-          ];
-          const ws = XLSX.utils.aoa_to_sheet(data);
-          ws['!cols'] = [{ wch: 6 }, { wch: 32 }, { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 22 }, { wch: 60 }];
-          XLSX.utils.book_append_sheet(wb, ws, 'Rapor Siswa');
-          XLSX.writeFile(wb, `rapor-${currentStudent?.namaSiswa || 'siswa'}-kelas-${selectedKelas}.xlsx`);
+          const wb = createStyledWorkbook();
+          const ws = buildStyledExcelSheet({
+            title: 'RAPOR (LAPORAN HASIL BELAJAR PESERTA DIDIK)',
+            subtitle: `Nama Siswa: ${currentStudent?.namaSiswa || '-'} (${currentStudent?.nisn || '-'}) • Kelas: ${selectedKelas} • Semester: ${activeSemester}`,
+            headers: ['NO', 'MATA PELAJARAN', 'KKM', 'FORMATIF', 'NILAI PTS', 'NILAI AKHIR', 'CAPAIAN KOMPETENSI', 'DESKRIPSI CAPAIAN PEMBELAJARAN'],
+            rows: [
+              ...studentScores.map((sc, i) => [
+                i + 1,
+                sc.mapel.mataPelajaran,
+                sc.score.kkm,
+                sc.score.formatif ?? '',
+                sc.score.nilaiPts ?? '',
+                sc.score.nilaiAkhir > 0 ? sc.score.nilaiAkhir : '',
+                sc.score.capaianKompetensi,
+                sc.score.deskripsiRapor
+              ]),
+              ['', 'JUMLAH NILAI', '', '', '', totalNilai, '', ''],
+              ['', 'RATA-RATA NILAI', '', '', '', Number(rataRataNilai), '', '']
+            ],
+            summaryRowCount: 2
+          });
+          appendStyledSheet(wb, ws, 'Rapor Siswa');
+          saveStyledWorkbook(wb, `rapor-${currentStudent?.namaSiswa || 'siswa'}-kelas-${selectedKelas}.xlsx`);
         }}
         exportLabel="Expor Excel (.xlsx)"
         onClear={() => {}}
@@ -1678,10 +1680,10 @@ export const AcademicReportViewSection: React.FC<AcademicReportViewSectionProps>
         </div>
       )}
 
-      <div className="bg-slate-200/80 dark:bg-slate-900/50 p-2 sm:p-4 rounded-2xl border border-slate-300/80 print:bg-white print:p-0 print:border-none flex flex-col xl:flex-row items-start justify-center gap-3">
+      <div className="bg-white p-1 sm:p-2 print:bg-white print:p-0 print:border-none print:block flex flex-col xl:flex-row items-start justify-center gap-3">
         <div
           ref={paperStageRef}
-          className="w-full xl:flex-1 min-w-0 overflow-x-auto space-y-6 print:space-y-0 print:overflow-visible scroll-smooth pb-4 print:pb-0"
+          className="printable-print-zone w-full xl:flex-1 min-w-0 overflow-x-auto space-y-6 print:space-y-0 print:overflow-visible print:block scroll-smooth pb-4 print:pb-0 bg-white"
           id="academic-report-scroll-container"
           style={{ ['--screen-paper-zoom' as string]: effectiveScreenZoom.toFixed(3) }}
         >
@@ -1709,7 +1711,7 @@ export const AcademicReportViewSection: React.FC<AcademicReportViewSectionProps>
                 </button>
               </div>
               <div
-                className={`report-typography-scope report-paper-sheet bg-white ${sheetOrientationClass} mx-auto shadow-[0_10px_28px_-6px_rgba(15,23,42,0.22)] ring-1 ring-slate-300/90 print:ring-0 print:shadow-none print:border-none print:p-0 print:m-0 print:bg-white print:max-w-none print:w-full ${activePage === 'semua' ? 'print-page-break' : 'print-last-sheet'} relative`}
+                className={`report-typography-scope report-paper-sheet bg-white ${sheetOrientationClass} mx-auto shadow-2xs border border-slate-200 print:border-none print:shadow-none print:p-0 print:m-0 print:bg-white print:max-w-none print:w-full ${activePage === 'semua' ? 'print-page-break' : 'print-last-sheet'} relative`}
                 style={{ fontFamily: reportFontCss, fontSize: printFontSize, lineHeight: printLineHeight }}
               >
                 <ReportCoverPage sekolah={db.sekolah} student={currentStudent} paperSize={paperSize} paperOrientation={paperOrientation} fontFamily={printFontFamily} fontSize={printFontSize} />
@@ -1732,7 +1734,7 @@ export const AcademicReportViewSection: React.FC<AcademicReportViewSectionProps>
                 </span>
               </div>
               <div
-                className={`report-typography-scope report-paper-sheet bg-white ${sheetOrientationClass} mx-auto shadow-[0_10px_28px_-6px_rgba(15,23,42,0.22)] ring-1 ring-slate-300/90 print:ring-0 print:shadow-none print:border-none print:p-0 print:m-0 print:bg-white print:max-w-none print:w-full ${activePage === 'semua' ? 'print-page-break' : 'print-last-sheet'} relative`}
+                className={`report-typography-scope report-paper-sheet bg-white ${sheetOrientationClass} mx-auto shadow-2xs border border-slate-200 print:border-none print:shadow-none print:p-0 print:m-0 print:bg-white print:max-w-none print:w-full ${activePage === 'semua' ? 'print-page-break' : 'print-last-sheet'} relative`}
                 style={{ fontFamily: reportFontCss, fontSize: printFontSize, lineHeight: printLineHeight }}
               >
                 <ReportSchoolIdentityPage sekolah={db.sekolah} paperSize={paperSize} paperOrientation={paperOrientation} fontFamily={printFontFamily} fontSize={printFontSize} />
@@ -1755,7 +1757,7 @@ export const AcademicReportViewSection: React.FC<AcademicReportViewSectionProps>
                 </span>
               </div>
               <div
-                className={`report-typography-scope report-paper-sheet bg-white ${sheetOrientationClass} mx-auto shadow-[0_10px_28px_-6px_rgba(15,23,42,0.22)] ring-1 ring-slate-300/90 print:ring-0 print:shadow-none print:border-none print:p-0 print:m-0 print:bg-white print:max-w-none print:w-full ${activePage === 'semua' ? 'print-page-break' : 'print-last-sheet'} relative`}
+                className={`report-typography-scope report-paper-sheet bg-white ${sheetOrientationClass} mx-auto shadow-2xs border border-slate-200 print:border-none print:shadow-none print:p-0 print:m-0 print:bg-white print:max-w-none print:w-full ${activePage === 'semua' ? 'print-page-break' : 'print-last-sheet'} relative`}
                 style={{ fontFamily: reportFontCss, fontSize: printFontSize, lineHeight: printLineHeight }}
               >
                 <ReportStudentIdentityPage sekolah={db.sekolah} student={currentStudent} paperSize={paperSize} paperOrientation={paperOrientation} fontFamily={printFontFamily} fontSize={printFontSize} />
@@ -1778,7 +1780,7 @@ export const AcademicReportViewSection: React.FC<AcademicReportViewSectionProps>
                 </span>
               </div>
               <div
-                className={`report-typography-scope report-paper-sheet bg-white ${sheetOrientationClass} mx-auto printable-area text-slate-900 leading-normal shadow-[0_10px_28px_-6px_rgba(15,23,42,0.22)] ring-1 ring-slate-300/90 print:ring-0 print:shadow-none print:border-none print:p-0 print:m-0 print:bg-white print:max-w-none print:w-full print-page-break`}
+                className={`report-typography-scope report-paper-sheet bg-white ${sheetOrientationClass} mx-auto printable-area text-slate-900 leading-normal shadow-2xs border border-slate-200 print:border-none print:shadow-none print:p-0 print:m-0 print:bg-white print:max-w-none print:w-full print-page-break`}
                 style={{ fontFamily: reportFontCss, fontSize: printFontSize, lineHeight: printLineHeight }}
               >
                 <ReportAcademicHeaderAndScores
@@ -1809,7 +1811,7 @@ export const AcademicReportViewSection: React.FC<AcademicReportViewSectionProps>
                 </span>
               </div>
               <div
-                className={`report-typography-scope report-paper-sheet bg-white ${sheetOrientationClass} mx-auto printable-area text-slate-900 leading-normal shadow-[0_10px_28px_-6px_rgba(15,23,42,0.22)] ring-1 ring-slate-300/90 print:ring-0 print:shadow-none print:border-none print:p-0 print:m-0 print:bg-white print:max-w-none print:w-full print-page-break`}
+                className={`report-typography-scope report-paper-sheet bg-white ${sheetOrientationClass} mx-auto printable-area text-slate-900 leading-normal shadow-2xs border border-slate-200 print:border-none print:shadow-none print:p-0 print:m-0 print:bg-white print:max-w-none print:w-full print-page-break`}
                 style={{ fontFamily: reportFontCss, fontSize: printFontSize, lineHeight: printLineHeight }}
               >
                 <ReportAcademicHeaderAndScores
@@ -1829,22 +1831,41 @@ export const AcademicReportViewSection: React.FC<AcademicReportViewSectionProps>
           {(activePage === 'rapor' || activePage === 'semua') && (
             <div id="hal-5-keputusan" className="scroll-mt-20">
               <div
-                className="no-print mx-auto mb-1.5 flex items-center justify-between text-[10.5px] font-bold text-slate-700 px-1"
+                className="no-print mx-auto mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-bold text-slate-700 px-1"
                 style={{ maxWidth: displayedPaperWidthPx > 0 ? displayedPaperWidthPx : undefined }}
               >
                 <span className="inline-flex items-center gap-1.5">
                   <span className="px-2 py-0.5 rounded bg-emerald-700 text-white">
                     Halaman {activePage === 'rapor' ? (hasPart2 ? 3 : 2) : hasPart2 ? 6 : 5}
                   </span>
-                  <span>Ekstrakurikuler, Ketidakhadiran, Keputusan &amp; Pengesahan</span>
+                  <span>
+                    {printShowEkskul
+                      ? 'Ekstrakurikuler, Ketidakhadiran, Keputusan & Pengesahan'
+                      : 'Ketidakhadiran, Keputusan & Pengesahan (Ekskul Disembunyikan)'}
+                  </span>
                 </span>
+                <button
+                  type="button"
+                  onClick={() => setPrintShowEkskul(!printShowEkskul)}
+                  className={`inline-flex items-center gap-1 h-6 px-2 rounded-md border text-[10.5px] font-bold cursor-pointer transition-colors ${
+                    printShowEkskul
+                      ? 'bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-700 border-slate-300'
+                      : 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600 shadow-2xs'
+                  }`}
+                  title={printShowEkskul ? 'Sembunyikan tabel Ekstrakurikuler pada halaman ini' : 'Tampilkan kembali tabel Ekstrakurikuler'}
+                >
+                  {printShowEkskul ? <EyeOff size={11} /> : <Eye size={11} />}
+                  <span>{printShowEkskul ? 'Sembunyikan Ekstrakurikuler' : 'Tampilkan Ekstrakurikuler'}</span>
+                </button>
               </div>
               <div
-                className={`report-typography-scope report-paper-sheet bg-white ${sheetOrientationClass} mx-auto printable-area text-slate-900 leading-normal shadow-[0_10px_28px_-6px_rgba(15,23,42,0.22)] ring-1 ring-slate-300/90 print:ring-0 print:shadow-none print:border-none print:p-0 print:m-0 print:bg-white print:max-w-none print:w-full print-last-sheet`}
+                className={`report-typography-scope report-paper-sheet bg-white ${sheetOrientationClass} mx-auto printable-area text-slate-900 leading-normal shadow-2xs border border-slate-200 print:border-none print:shadow-none print:p-0 print:m-0 print:bg-white print:max-w-none print:w-full print-last-sheet`}
                 style={{ fontFamily: reportFontCss, fontSize: printFontSize, lineHeight: printLineHeight }}
               >
                 {/* EKSTRAKURIKULER (5 BARIS) */}
-                <ReportExtracurricularTable studentEkskul={studentEkskul} minRows={5} />
+                {printShowEkskul && (
+                  <ReportExtracurricularTable studentEkskul={studentEkskul} minRows={5} />
+                )}
 
                 {/* KETIDAKHADIRAN, KEPUTUSAN (KHUSUS SEM 2), CATATAN WALI & TTD */}
                 <ReportBottomSection
